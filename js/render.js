@@ -1,7 +1,7 @@
 // 描画（配置の変更・コマごとの姿勢の計算・描く）。avatar.js から分けた（Unlimited のリファクタリングの段階 1。中身は変えていない）。
-// env: avatar.js の値と関数（$・BODY_BOTTOM・BODY_FEET・BODY_Y・DEG・EYE_L・EYE_R・FACE・HIP_STATIC・MODEL_NAME・NONE・PARAMS・PIV・POSE（pose.js）・ST・TAU・TILT_K・U・USER・MSC（motionScale の倍率）・VIEW・body・bodyT・brows・cheeks・clamp・cur・drawRaw・draws・ex・eyes・gl・keyMouth・keyMouthStep・lerp・makeLayer・maskFbo・maskTex・model・mouth・nose・pFace・pWhiteL・pWhiteR・parts・pin・pose・q・setBlend・setMask・stepSway・tmp・tune・uploadPos・view）
+// env: avatar.js の値と関数（$・BODY_BOTTOM・BODY_FEET・BODY_Y・DEG・EYE_L・EYE_R・FACE・HIP_STATIC・JAW_K・MODEL_NAME・NONE・PARAMS・PIV・POSE（pose.js）・ST・TAU・TILT_K・U・USER・MSC（motionScale の倍率）・VIEW・body・bodyT・brows・cheeks・clamp・cur・drawRaw・draws・ex・eyes・gl・keyMouth・keyMouthStep・lerp・makeLayer・maskFbo・maskTex・model・mouth・nose・pFace・pWhiteL・pWhiteR・parts・pin・pose・q・setBlend・setMask・stepSway・tmp・tune・uploadPos・view）
 export function setupRender(env) {
-  const { $, BODY_BOTTOM, BODY_FEET, BODY_Y, DEG, EYE_L, EYE_R, FACE, HIP_STATIC, MODEL_NAME, NONE, PARAMS, PIV, POSE, ST, TAU, TILT_K, U, USER, MSC, VIEW, body, bodyT, brows, cheeks, clamp, cur, drawRaw, draws, ex, eyes, gl, keyMouth, keyMouthStep, lerp, makeLayer, maskFbo, maskTex, model, mouth, nose, pFace, pWhiteL, pWhiteR, parts, pin, pose, q, setBlend, setMask, stepSway, tmp, tune, uploadPos, view } = env;
+  const { $, BODY_BOTTOM, BODY_FEET, BODY_Y, DEG, EYE_L, EYE_R, FACE, HIP_STATIC, JAW_K, MODEL_NAME, NONE, PARAMS, PIV, POSE, ST, TAU, TILT_K, U, USER, MSC, VIEW, body, bodyT, brows, cheeks, clamp, cur, drawRaw, draws, ex, eyes, gl, keyMouth, keyMouthStep, lerp, makeLayer, maskFbo, maskTex, model, mouth, nose, pFace, pWhiteL, pWhiteR, parts, pin, pose, q, setBlend, setMask, stepSway, tmp, tune, uploadPos, view } = env;
   // ---- 配置（位置と大きさ）をマウスで変える ------------------------------------
   //   ドラッグ: 位置を動かす / ホイール: カーソルの場所を中心に大きさを変える / ダブルクリック: 初期の配置に戻す
   // 配置はモデルごとにブラウザへ保存する。URL で cx・cy・zoom を指定したとき（確認用の撮影など）は、保存した配置を使わない
@@ -162,6 +162,9 @@ export function setupRender(env) {
 
     stepSway(dt, time);
     if (ST.skipDraw) return;
+    // キーの形の口。顔の面（ほほ・輪郭）より先に決めて、口の開きを、同じコマの顎落ちに使う
+    mouth.group.update(); keyMouthStep(dt); keyMouth.update();
+    pose.jawDrop = keyMouth.openH * JAW_K;
     // 下まぶたは、口角が上がる・口が大きく開くと、ほおに押されて少し上がる
     eyes.R.lift = eyes.L.lift = tune.link * (0.03 * clamp(F.mouthForm, 0, 1) + 0.022 * clamp(F.mouthOpen, 0, 1));
     eyes.R.update(F.eyeR, F.eyeSmile * smileSide.R, F.gazeX, F.gazeY);
@@ -173,7 +176,6 @@ export function setupRender(env) {
       for (let k = 0; k < m.n; k++) { p.deform(r[k * 2], r[k * 2 + 1], o); d[k * 2] = o[0]; d[k * 2 + 1] = o[1]; }
       uploadPos(m);
     }
-    mouth.group.update(); keyMouthStep(dt); keyMouth.update();   // キーの形の口
 
     // --- マスク（顔=R、右の白目=G、左の白目=B、口の中=A）---
     const aspect = view.width / view.height;

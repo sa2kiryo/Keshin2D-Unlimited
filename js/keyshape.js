@@ -225,6 +225,8 @@ export function setupKeyShapes(env) {
 
   // ---- 口 ----------------------------------------------------------------------
   const NC = 24, MR = 7, PADX = 9, PADY = 7, STROKE = 6;
+  // 顎落ち（rig.js の pose.jawDrop）に数えない口: 中は見えても、上下の歯を合わせている（食いしばり・歯を見せた笑い）ので、顎は下がらない
+  const JAW_SHUT = { clench: true, grin: true };
   const SHARP = typeof model.mouthKeySharp === 'number' ? model.mouthKeySharp : 0;
   function makeKeyMouth(group) {
     const KM = model.keyMouth;
@@ -256,7 +258,11 @@ export function setupKeyShapes(env) {
     const N = K.closed.N, cur = { xa: 0, xb: 0, U: new Float32Array(N), Lo: new Float32Array(N) };
     const W = {};                      // なめらかに追いかけた重み
     for (const nm of names) W[nm] = nm === 'closed' ? 1 : 0;
-    const km = { K, names, W, cur, has: (nm) => !!K[nm], openAmt: 0 };
+    const km = { K, names, W, cur, has: (nm) => !!K[nm], openAmt: 0, openH: 0 };
+    // 口のまん中（幅の 50%）の、上下の線の間の平均（画素）。openH は、閉じた口より、どれだけ縦に開いているか（顎落ちの元）
+    const midA = Math.floor(N * 0.25), midB = Math.max(midA + 1, Math.ceil(N * 0.75));
+    const midH = (U, Lo) => { let s = 0; for (let i = midA; i < midB; i++) s += Lo[i] - U[i]; return s / (midB - midA); };
+    const closedH = midH(K.closed.U, K.closed.Lo);
     // target: { キーの名前: 重み }。rate: 追いかける速さ（1/秒）
     km.step = (target, dt, rate) => {
       let s = 0;
@@ -269,13 +275,13 @@ export function setupKeyShapes(env) {
     km.update = () => {
       // 形: 重みで、口角と上下の線を混ぜる
       cur.xa = cur.xb = 0; cur.U.fill(0); cur.Lo.fill(0);
-      let wo = 0, wl = 0;
+      let wo = 0, wl = 0, wj = 0;
       for (const nm of names) {
         const w = W[nm], q = K[nm];
         if (w < 1e-4) continue;
         cur.xa += w * q.xa; cur.xb += w * q.xb;
         for (let i = 0; i < N; i++) { cur.U[i] += w * q.U[i]; cur.Lo[i] += w * q.Lo[i]; }
-        if (q.open) wo += w; else wl += w;
+        if (q.open) { wo += w; if (!JAW_SHUT[nm]) wj += w; } else wl += w;
       }
       km.openAmt = wo;
       // 母音ごとの形の足し（avatar.js の KM_SHAPE。操作パネルの「母音の口の大きさ」）: 重みで混ぜた倍率で、閉じた口のまん中の線から
@@ -291,6 +297,7 @@ export function setupKeyShapes(env) {
           for (let i = 0; i < N; i++) { const m = (KC.U[i] + KC.Lo[i]) / 2; cur.U[i] = m + (cur.U[i] - m) * sy + oy; cur.Lo[i] = m + (cur.Lo[i] - m) * sy + oy; }
         }
       }
+      km.openH = wj > 0 ? Math.max(0, midH(cur.U, cur.Lo) - closedH) * wj : 0;   // 線だけの口・歯を合わせた口では 0
       // 絵: 口の中が見えるキー（open）と、線だけのキーは、半々に溶かさない（口の中が薄く透けて見える）。
       // 開いたキーの重みが少しでも入ったら、開いたキーの絵にする（線だけの絵は、開く所ですぐ消える）
       const f = sstep(0.03, 0.2, wo);

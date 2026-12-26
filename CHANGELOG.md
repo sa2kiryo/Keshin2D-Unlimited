@@ -3,6 +3,11 @@
 このプロジェクトの主な変更を記録します。
 All notable changes to this project are recorded here.
 
+## 未公開 / Unreleased
+
+- **上を向いたときの顔の輪郭**を、3D のモデルで測った奥行きに合わせました。ほおと顎の線がつぶれず、なめらかにつながります。横・上下を向いたときの目・眉・口にも、顔の丸みに沿った遠近が付きます。どのモデルでも、いつも効きます。 / The face outline now follows depth measured from 3D models, so the cheeks and jaw stay smooth when looking up. Eyes, brows and mouth also follow the curve of the face. Always on for every model.
+- **口を開くと、顎が下がる**ようにしました。口パク・カメラ・表情・手動のどれでも、口の開きに合わせて動きます。歯を合わせた口（食いしばり・歯を見せた笑い）では動きません。どのモデルでも、いつも効きます。 / The jaw now drops as the mouth opens, for lip sync, camera, expressions and manual control. It stays put when the teeth are together. Always on for every model.
+
 ## [2.0.0] - 2026-12-19 — Keshin2D Unlimited ver2
 
 - **イケメン系の表情スタイル `cool`** を追加しました。しろとくろで、眉、口、表情、おまかせの動きを試せます。 / The new `cool` style gives shiro and kuro their own brows, mouth shapes, expressions and demo performances.

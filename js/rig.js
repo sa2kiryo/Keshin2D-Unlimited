@@ -12,7 +12,7 @@ export function setupRig(env) {
   const PY = 820;                        // 上下の回転軸の高さ = 目・耳の高さ（ここを軸にすると、上でも下でも顔が縮む）
   const FACE_TOP = model.curves.face.y0, FACE_H = model.curves.face.R.length;
   const PIV = [1500, 1140];              // かしげの回転中心
-  const pose = { sinY: 0, cosY: 1, sinP: 0, cosP: 1, sr: 0, cr: 1, ox: 0, oy: 0, down: 0 };
+  const pose = { sinY: 0, cosY: 1, sinP: 0, cosP: 1, sr: 0, cr: 1, ox: 0, oy: 0, down: 0, jawDrop: 0 };   // jawDrop: 口の開きで、あご先が下がる量（画素。render.js が毎コマ入れる）
   const body = { breath: 0, sway: 0, roll: 0, act: 0, tw: 0, sh: 0, sv: 0, sx: null, rv: 0, rx: null, tv: 0, hb: 0, hip: 0, hv: 0, by: 0, byv: 0, shL: 0, shR: 0, shLv: 0, shRv: 0 };
   const FACE_ROWS = model.curves.face, R0 = Math.max(...FACE_ROWS.R);
   const knots = (pts) => (y) => {         // なめらかな折れ線
@@ -38,7 +38,9 @@ export function setupRig(env) {
     R: (y) => { const f = clamp(y - FACE_ROWS.y0, 0, FACE_ROWS.R.length - 1), i = Math.min(Math.floor(f), FACE_ROWS.R.length - 2); return Math.max(lerp(FACE_ROWS.R[i], FACE_ROWS.R[i + 1], f - i) - EDGE_BAND, 6); },
     Zc: knots([[111, 0], [300, 0.8 * R0], [582, 1.02 * R0], [820, 0.98 * R0], [945, 1.15 * R0], [1020, 1.0 * R0], [1167, 0.8 * R0]]),
     Z0: (y) => 0.8 * R0 * Math.pow(clamp((y - 880) / 287, 0, 1), 1.3),   // 頬の高さから下は、あご先へ向かって前に出る（横を向くと、幅を保ったまま向いた側へずれる）
-    Z0P: (y) => (LOC.z0pFn || (LOC.z0pFn = knots([[586, 0], [745, -0.6 * R0], [871, -0.75 * R0], [1019, 0], [1167, PITCH.chinUp * R0]])))(y),
+    // 上向きの端の奥行き: 3D のモデルで測った、なだらかな曲線（ほお 0.04・口の高さ 0.24・あご先 0.42。R0 の倍率）。
+    // 前は、ほお（871）が −0.75 で、すぐ下の口の高さ（1019）で 0 に戻り、上を向くと、ほおの端だけが下がって、顎の線が平たくつぶれた
+    Z0P: (y) => (LOC.z0pFn || (LOC.z0pFn = knots([[586, 0], [745, -0.06 * R0], [871, 0.04 * R0], [1019, 0.24 * R0], [1167, PITCH.chinUp * R0]])))(y),
     Z0D: knots([[745, 0], [880, 0.1 * R0], [980, 0.85 * R0], [1167, 0.95 * R0]]),
     // tune.faceDown のときの、下向きの端の奥行き: こめかみから下を、なだらかに深くする（ほお骨のあたりで 0.4〜0.6·R0）。
     // 上の Z0D は、ほお（745〜880）がほとんど動かず、その下（880〜980）だけが 2 倍に伸びるので、下を向くと、顔のいちばん広い所が上に残り、
@@ -99,7 +101,7 @@ export function setupRig(env) {
   //   top: 下向きで頭頂を下げる量（0 にすると頭頂が残り、頭が縦に伸びて見える = 頭のてっぺんが見えてくる）
   //   upK / downK: 目・眉・鼻・口が頭の中で上下に滑る量の倍率
   //   chinUp: 上向きであご先が上がる量（奥行き、R0 の倍率）
-  const PITCH = { top: q.num('pTop') ?? 0.0, upK: q.num('pUpK') ?? 1.3, downK: q.num('pDownK') ?? 1.35, chinUp: q.num('pChin') ?? 0.35 };
+  const PITCH = { top: q.num('pTop') ?? 0.0, upK: q.num('pUpK') ?? 1.3, downK: q.num('pDownK') ?? 1.35, chinUp: q.num('pChin') ?? 0.42 };
   // 斜めを向いたときの、顔の中心線の傾き（tune.headTilt）。
   // 前は、左右の位置が、上下の向きによらなかった（左右へ回してから、画面の横軸で上下に回す順）。斜め下では、目・口・あご先が、正面と同じ縦の並びのまま横へ動き、
   // 目より、あごと口が先へ出て、あごのしゃくれた顔に見える。
@@ -108,6 +110,9 @@ export function setupRig(env) {
   // 支点は、あご先（あご先は、上下を向いても、ほぼ動かさない。首とのつなぎ目も変わらない）。強さ TILT_K は、目安の大きさに合わせた（剛体の 0.6 倍）
   const TILT_K = q.num('tiltK') ?? 0.6, TILT_Y0 = FACE_TOP + FACE_H - 1;
   ST.tiltT = 0;                           // 今の姿勢の傾き（高さ 1 あたりの、横のずれ）。毎フレーム、姿勢と一緒に決める
+  // 口の開きでの顎落ち（どのモデルでも効く）: 口を開くと、口の少し上（JAW_Y0）から下の輪郭が、あご先（いちばん下）へ向かって、だんだん大きく下がる。
+  // JAW_K は、口の縦の開き（画素）に対する、あご先の下がり。横への弱まりは、その高さの半幅 R(y) ではなく、顔の半幅 R0 で測る（R(y) は、あご先で数画素になり、先が尖る）
+  const JAW_K = 0.26, MC = model.curves.mouth, JAW_Y0 = (MC.Y[0] + MC.Y[MC.Y.length - 1]) / 2 - 70, JAW_Y1 = TILT_Y0;
   const sm = [0, 0];
   function surfMap(S, x, y, out) {
     const R = S.R(y), dx = x - HX;
@@ -132,14 +137,19 @@ export function setupRig(env) {
         fdG = tune.faceDown * FD.g * -pose.sinP * fw * asF;
       }
       e *= tune.depth;
-      const Ap = clamp(S.Zc(y) * tune.depth - e, -1.2 * R, Math.max(1.2 * R, A)); zP = e + Ap * bell;
+      const Ap = clamp(S.Zc(y) * tune.depth - e, -1.2 * R, Math.max(1.2 * R, A));
+      // 上向きでは、口の高さからあご先へ向かって、中央と端の奥行きの差をなくす。差が残っていると、あご先の近くの数十画素で、奥行きが急に変わり、
+      // 網目（20〜24 画素）が追いつかず、顎の線がガタガタになる
+      zP = e + Ap * bell * (pose.sinP > 0 ? 1 - sstep(JAW_Y0 + 70, JAW_Y1 - 30, y) : 1);
     }
     if (S.ZP) zP = S.ZP(y) * S.k * tune.depth * bell;   // 上下だけ、別の奥行き（帽子のドーム。model.json の hatDome）
     const topW = S.crown ? 1 - sstep(FACE_TOP + 0.06 * FACE_H, FACE_TOP + 0.41 * FACE_H, y) : 0;
     const crownX = sg * as * R0 * topW * 0.2;
     // (3) 奥側の端のふくらみ: 奥を向いた側は頬の丸みが輪郭になるので、少し外へ出る（最大 +0.11R）
-    out[0] = HX + u * R + over + z * sY + sg * (R + S.band) * ((1 - pose.cosY) * near + S.bulge(y) * as * far * (1 - topW) + fdG * (1 - topW)) + crownX + ST.tiltT * (y - TILT_Y0);
-    out[1] = pitchY(y, zP * pose.cosY);
+    // 顎落ちは、顔の面（輪郭・影・ほほの赤み・マスク）だけ。奥行きと半幅は、もとの高さ y で引く（輪郭が折れない）
+    const yJ = S.crown && pose.jawDrop > 0 && y > JAW_Y0 ? y + pose.jawDrop * sstep(JAW_Y0, JAW_Y1, y) * (1 - 0.3 * Math.min(1, (dx / R0) ** 2)) : y;
+    out[0] = HX + u * R + over + z * sY + sg * (R + S.band) * ((1 - pose.cosY) * near + S.bulge(y) * as * far * (1 - topW) + fdG * (1 - topW)) + crownX + ST.tiltT * (yJ - TILT_Y0);
+    out[1] = pitchY(yJ, zP * pose.cosY);
   }
   // 上下の回転。軸は目の高さ。上を向くと手前（奥行き +）は上がり、後ろ（耳）は下がる
   function pitchY(y, z1) {
@@ -244,10 +254,14 @@ export function setupRig(env) {
   //             前のモデル（kurage02。30°）は、口 1.65・鼻 2.11・あご先 1.24: あご・口・鼻が、目より先へ出すぎ（= 目が遅れている）。
   //             頭の輪郭を基準にすると、鼻とあご先は目安どおりで、目と眉が 0.074R（29 画素）遅れ、口が 0.033R（13 画素）出すぎ。
   //             そこで、目と眉を xz ぶん先へ動かして、あご先の真上に置き、口は lead を小さくして、あご先より 0.078E（30°のとき）だけ先に置く
+  //   opt.persp 目と眉だけ: 横を向くと、奥の側が、縦にも少し縮み（手前は少し大きく）、上下を向くと、外の端が、顔の丸みに沿って下がる（上向き ∩）・上がる（下向き ∪）。
+  //             髪飾り・耳（surf: 'side'）も左右にあるが、付けない（板が傾いて、留めている髪とずれる）
+  // MOUTH_PITCH_SIZE・MOUTH_PITCH_BEND: 口の、下向きでの縮みと、上下の向きでの曲がりの、どのモデルにも効くぶん（tune.mouthDownSize・mouthPitchBend は、これに足す）
+  const PERSP_SY = 0.12, PERSP_SH = 0.16, MOUTH_PITCH_SIZE = 0.18, MOUTH_PITCH_BEND = 0.45;
   const EYE_XZ = (q.num('eyeXz') ?? 0.154) * R0, MOUTH_LEAD_FIT = q.num('mLead') ?? 0.077;
   function makeGroup(ax, ay, z, zx, zPitch, opt) {
     const g = { ax, ay, p: [0, 0], sx: 1, sy: 1, sh: 0, A: 0, Q: 0, qk: 0, ql: 0, aw: (opt && opt.aw) || 1, px: opt && typeof opt.px === 'number' ? opt.px : ax };
-    const side = ax < HX - 20 ? -1 : ax > HX + 20 ? 1 : 0;
+    const side = ax < HX - 20 ? -1 : ax > HX + 20 ? 1 : 0, ps = opt && opt.persp ? side : 0;
     g.update = () => {
       if (typeof z === 'number') {
         rotMap(ax, ay, z * tune.depth, g.p);
@@ -259,13 +273,13 @@ export function setupRig(env) {
       if (zPitch) g.p[1] = pitchY(ay, zPitch * tune.depth * pose.cosY * (pose.sinP > 0 ? 1 : PITCH.downK));   // 上下だけ別の奥行きで動かす
       if (opt && opt.fit && tune.faceFit > 0) g.p[1] = lerp(g.p[1], pitchY(ay, opt.fit[pose.sinP > 0 ? 0 : 1] * tune.depth * pose.cosY * (pose.sinP > 0 ? 1 : PITCH.downK)), Math.min(tune.faceFit, 1));
       g.sx = Math.max(0.35, pose.cosY - zx * side * pose.sinY);
-      g.sy = pose.cosP;
+      g.sy = pose.cosP * (ps ? 1 - PERSP_SY * ps * pose.sinY : 1);
       if (opt && opt.mouthPitch) {   // 口: 下向きで小さく（tune.mouthDownSize）、上下の向きで曲げる（tune.mouthPitchBend。口の半幅 opt.hw の割合）
-        const ms = Math.max(0.5, 1 - tune.mouthDownSize * Math.max(0, -pose.sinP));
+        const ms = Math.max(0.5, 1 - (tune.mouthDownSize + MOUTH_PITCH_SIZE) * Math.max(0, -pose.sinP));
         g.sx *= ms; g.sy *= ms;
-        g.mb = tune.mouthPitchBend * pose.sinP * opt.mouthPitch;
+        g.mb = (tune.mouthPitchBend + MOUTH_PITCH_BEND) * pose.sinP * opt.mouthPitch;
       }
-      g.sh = 0.25 * pose.sinY * pose.sinP;   // 斜めを向いたとき、パーツの並びがほんの少し傾く
+      g.sh = 0.25 * pose.sinY * pose.sinP + PERSP_SH * ps * pose.sinP;   // 斜めを向いたとき、パーツの並びがほんの少し傾く
       g.A = opt && opt.asym ? clamp(opt.asym * tune.solid * pose.sinY, -0.7 * g.sx, 0.7 * g.sx) : 0;
       if (opt && typeof opt.pxR === 'number') g.px = pose.sinY > 0 ? opt.pxR : opt.px;   // 右を向くときだけ、別の軸（鼻の model.noseAxis = [左, 右]）
       // 顔の丸みのぶんのずれ（opt.round）。ql より外は、傾きを変えずにまっすぐ延ばす（面が折り返さない）
@@ -285,5 +299,5 @@ export function setupRig(env) {
     };
     return g;
   }
-  return { BODY_BOTTOM, BODY_FEET, BODY_Y, EDGE_BAND, EYE_XZ, FACE_TOP, FIT_Z, HIP_STATIC, HX, MOUTH_LEAD_FIT, MOUTH_ROUND, PIV, R0, SHELL, SKIN, TILT_K, TILT_Y0, body, bodyT, headPose, makeGroup, pitchY, pose, sm, surfMap };
+  return { BODY_BOTTOM, BODY_FEET, BODY_Y, EDGE_BAND, EYE_XZ, FACE_TOP, FIT_Z, HIP_STATIC, HX, JAW_K, MOUTH_LEAD_FIT, MOUTH_ROUND, PIV, R0, SHELL, SKIN, TILT_K, TILT_Y0, body, bodyT, headPose, makeGroup, pitchY, pose, sm, surfMap };
 }

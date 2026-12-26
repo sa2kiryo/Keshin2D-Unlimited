@@ -28,6 +28,7 @@
 - **書き方の版**: `char.json` には `"format": 2` を書く（無いと、道具が止まる）。書かない項目には、Unlimited の初期値（`partsgen/tools/build/format2_defaults.json`。usagi で決めた全身・ふわふわの動き・顔の仕上げ）が入る（`partsgen/tools/charfmt.py`）。もとの Keshin2D の書き方（互換モード）は外した。
   - **表情のスタイル**: `"style": "cool"` を書くと、その上に `partsgen/tools/build/format2_style_cool.json`（kuro で決めたクール系の表情・口・眉・動き）が重なり、口シートの指示文は `partsgen/tools/codex/styles/cool/`、おまかせのデモはクール系の台本になる。書かない・`"cute"` は前と同じ（usagi・akuma は書いていない）。スタイルを足すときも、書かないキャラの書き出し・描画を変えない。
 - **新しい動きは、モデルの設定に書いたときだけ効く項目にする。** 書かなければ、前と同じ動き・同じ書き出しになるようにする（usagi が変わらないことを、下の方法で確かめる）。標準にする動きは、確かめてから `format2_defaults.json` に入れる。
+  - 例外: 上向きの輪郭・目と口の遠近と、口の開きでの顎落ちは、利用者の判断で、どのモデルにもいつも効く決まった値にした（`js/rig.js`。項目・つまみは作らない。くわしくは `partsgen/workflow/05_char_json.md` の「どのモデルにも、いつも効く動き」）。
 - **キャラに依る名前・値は、道具（`partsgen/tools/`）とエンジン（`js/`）に書かない。** `char.json` にだけ書く。レイヤーの後処理は `layer_ops`（1 つの処理 = `partsgen/tools/build/ops/<種類>.py` の関数 1 つ）、揺れ物は `"preset"`（`partsgen/tools/build/physics_presets.json`）。
 - **`char.json` に新しい項目を足したら、その名前を `partsgen/tools/build/char_keys.json` に足す。** 無い名前は、書き出しのときに「知らない項目」と知らせる（つづりのまちがいに気づくため。止めない）。`tools/check_repo.py` が、道具が読む名前の登録もれと、同梱の 5 つの `char.json` の知らない名前を確かめる。`tune`・`eyeTune`・`bodyY` の中の名前と、`layer_ops` の `op` は、エンジン（`js/presets.js` など）と `build/ops/` から読むので、書かなくてよい。
 - **文字コードと改行**: UTF-8（BOM なし）・LF。`.bat` は英数字だけ・CRLF（cmd.exe が、ほかの文字を読み違える）。`.ps1` は BOM 付き・CRLF。
