@@ -5,7 +5,10 @@
 
 # ---------- レイヤーの、折れ線より上を消し、見える区間の切り口に輪郭線を引く（char.json の layer_ops の {"op": "layer_cut_curve", ...}、前の書き方では layer_cut_curve。書かなければ、しない = 前と同じ）
 #   [{"layer": "上腕左", "pts": [[x, y], ...]（3 倍の絵。左から右へ）, "feather": 1.5, "line_x": [x0, x1], "line_width": 9, "line_color": [R, G, B], "side": "below"}]
-#   side: "below" で、折れ線より下を消す（書かなければ、上を消す = 前と同じ）
+#   side: "below" で、折れ線より下を消す（書かなければ、上を消す = 前と同じ）。線は、残る側に引く
+#   keep_shape: true で、線（curves）を測るときは、消す前の形を使う（書かなければ、消したあとの形 = 前と同じ）。輪郭ベースの、髪に隠れた
+#   こめかみを消すと、眉の高さの顔の幅まで狭く測られて、横を向いたときの眉・額の動きが変わるため（akuma）
+#   髪の房にも使える（ななめに切れた房の上の端を、feather を長くして、頭の土台へなじませる。akuma の横髪左）
 #   折れ線の x の範囲だけで、折れ線より上を透明にする。line_x の区間だけ、切り口のすぐ下に、輪郭線を引き直す（line_color を書かなければ、
 #   折れ線の始まりのまわりの、そのレイヤーの暗い線の色）。描かせた袖の、肩の付け根の描き足しが、胴の肩の線より上へ、白いお山になって
 #   はみ出し、袖の上の線と、胴の肩の角が、段差になった（usagi）。確認の絵: 作業フォルダの _check/cut_curve_<番号>.png
@@ -14,7 +17,17 @@ def op_layer_cut_curve(cc_, ci_):
     if cc_["layer"] not in names_ or spec[names_.index(cc_["layer"])][2] is None:
         print("layer_cut_curve: %s はありません" % cc_["layer"]); return
     j_ = names_.index(cc_["layer"])
-    cr_, ca_ = spec[j_][2]
+    sp_ = spec[j_][2] if isinstance(spec[j_][2], Sparse) else None
+    ox_ = 0
+    if sp_ is not None:                  # 髪の房: 切り出した絵（左上が sp_.x, sp_.y）の中の座標に直して、同じ処理をする
+        cr_, ca_, ox_ = sp_.rgb, sp_.a, sp_.x
+        cc_ = dict(cc_, pts=[[x - sp_.x, y - sp_.y] for x, y in cc_["pts"]])
+        if cc_.get("line_x"):
+            cc_["line_x"] = [x - sp_.x for x in cc_["line_x"]]
+    else:
+        cr_, ca_ = spec[j_][2]
+    if cc_.get("keep_shape") and sp_ is None:
+        CURVE_SHAPE.setdefault(cc_["layer"], ca_)
     pts_ = sorted([(float(x), float(y)) for x, y in cc_["pts"]])
     h_, w_ = ca_.shape[:2]
     xs_ = np.arange(w_, dtype=np.float32)
@@ -41,12 +54,18 @@ def op_layer_cut_curve(cc_, ci_):
             dk_ = (lum_ < 110) & (wa_ > 0.9)
             lc_ = np.median(win_[dk_], axis=0) if dk_.sum() > 20 else np.array([142, 52, 102], np.float32)
         sx_ = np.linspace(lx0_, lx1_, max(8, int(lx1_ - lx0_) // 2))
-        sy_ = np.interp(sx_, [p_[0] for p_ in pts_], [p_[1] for p_ in pts_]) + lw_ * 0.5
+        below_ = cc_.get("side") == "below"                          # 下を消したときは、残る側（上）に引く: 折れ線の上に 2 倍の太さで引き、残った絵の中だけを使う（急な所でも、同じ太さになる）
+        sy_ = np.interp(sx_, [p_[0] for p_ in pts_], [p_[1] for p_ in pts_]) + (0 if below_ else lw_ * 0.5)
         lm_ = np.zeros((h_, w_), np.uint8)
-        cv2.polylines(lm_, [np.round(np.stack([sx_, sy_], 1) * 4).astype(np.int32)], False, 255, thickness=lw_, lineType=cv2.LINE_AA, shift=2)
+        cv2.polylines(lm_, [np.round(np.stack([sx_, sy_], 1) * 4).astype(np.int32)], False, 255, thickness=lw_ * (2 if below_ else 1), lineType=cv2.LINE_AA, shift=2)
         la_ = (lm_.astype(np.float32) / 255.0) * np.clip(na_ * 2.0, 0.0, 1.0)
         nr_ = nr_ * (1.0 - la_[..., None]) + lc_[None, None, :] * la_[..., None]
-    spec[j_] = spec[j_][:2] + ((nr_, na_),) + spec[j_][3:]
+    if sp_ is not None:
+        out_ = Sparse.__new__(Sparse)
+        out_.x, out_.y, out_.rgb, out_.a = sp_.x, sp_.y, np.clip(nr_, 0, 255).astype(cr_.dtype), na_
+    else:
+        out_ = (nr_, na_)
+    spec[j_] = spec[j_][:2] + (out_,) + spec[j_][3:]
     if check_on_():
         bx_ = (int(max(0, pts_[0][0] - 60)), int(max(0, min(p_[1] for p_ in pts_) - 90)), int(min(w_, pts_[-1][0] + 40)), int(min(h_, max(p_[1] for p_ in pts_) + 90)))
 
@@ -54,7 +73,7 @@ def op_layer_cut_curve(cc_, ci_):
             return (rr[bx_[1]:bx_[3], bx_[0]:bx_[2]] * aa[bx_[1]:bx_[3], bx_[0]:bx_[2], None] + 128 * (1 - aa[bx_[1]:bx_[3], bx_[0]:bx_[2], None]))
         sh_ = np.hstack([on_g2_(cr_.astype(np.float32), ca_), np.full((bx_[3] - bx_[1], 8, 3), 255.0), on_g2_(nr_, na_)])
         save_check_("cut_curve_%d.png" % ci_, cv2.resize(np.clip(sh_, 0, 255).astype(np.uint8), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC))
-    print("layer_cut_curve: %s を折れ線で整えた（x %.0f〜%.0f）" % (cc_["layer"], pts_[0][0], pts_[-1][0]))
+    print("layer_cut_curve: %s を折れ線で整えた（x %.0f〜%.0f）" % (cc_["layer"], pts_[0][0] + ox_, pts_[-1][0] + ox_))
 
 
 LAYER_OP_FUNCS["layer_cut_curve"] = op_layer_cut_curve

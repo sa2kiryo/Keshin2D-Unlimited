@@ -13,6 +13,7 @@
 #      前髪と後頭部が、ひとつながりの髪に見える（残すと、前髪が、かぶり物のふちに見えた）。gap は、耳の無いキャラでは [左の x, 右の x]（3 倍の絵の画素）
 #   line_area: [[x, y], ...]（3 倍の絵の多角形。書かなければ、無し）… この中の、つむじの影などの描き込みも、line へ移す（from の側は、まわりの髪の色で埋める）。
 #      線のすぐ下の描き込みを from に残すと、下を向いて線が消えたあと、髪の中ほどに、それだけが浮いて見えた（usagi の、つむじの V 字の影）
+#   name を書かなければ、1 は作らず、2 の線を分けるだけにする（後頭部まで描いた後ろ髪が、もうあるキャラ。その後ろ髪を、headRound の dome と domeMix で動かす。akuma）
 #   数の指定（書かなければ、下の値）: inset 2（外形より内側へ入れる画素）・drop 0.055（丸を下げる量。丸みの高さの割合。
 #   下げないと、横を向いたとき、前髪の丸と後頭部の丸が同じ高さに並び、てっぺんが 2 つのこぶに見えた）・taper 110（線が消えていく長さ）・fade [0.05, 0.5]（下の端を透明にする範囲。いちばん広い所から下へ、丸みの高さの割合）
 def op_head_dome(hd_, k_):
@@ -135,12 +136,16 @@ def op_head_dome(hd_, k_):
             spec[i_] = it_[:2] + (sparse_(cr_, ca_),) + it_[3:]
             spec.insert(i_ + 1, (hd_["line"],) + it_[1:2] + (sparse_(r_, la_),) + it_[3:])
             line_ = [g + wx_ for g in gap_]
-    names_ = [n_ for n_, *_ in spec]
-    u_ = hd_.get("under")
-    j_ = names_.index(u_) if u_ in names_ else 0
-    spec.insert(j_, (hd_["name"], "後ろ髪", sparse_(dr_, da_), False))
-    print("head_dome: %s を作った（半幅 %d・高さ %d・外形より %.0f 画素 内側%s）" % (
-        hd_["name"], ax_, b_, cut_, "。てっぺんの線は x %d〜%d" % tuple(line_) if line_ else ""))
+    if hd_.get("name"):
+        names_ = [n_ for n_, *_ in spec]
+        u_ = hd_.get("under")
+        j_ = names_.index(u_) if u_ in names_ else 0
+        spec.insert(j_, (hd_["name"], "後ろ髪", sparse_(dr_, da_), False))
+        print("head_dome: %s を作った（半幅 %d・高さ %d・外形より %.0f 画素 内側%s）" % (
+            hd_["name"], ax_, b_, cut_, "。てっぺんの線は x %d〜%d" % tuple(line_) if line_ else ""))
+    else:
+        da_ = np.zeros_like(da_)
+        print("head_dome: 丸は作らない%s" % ("。てっぺんの線は x %d〜%d" % tuple(line_) if line_ else ""))
     if check_on_():
         g_ = np.full((H_, W_, 3), 150, np.float32)
         def on_(bg_, rr_, aa_):

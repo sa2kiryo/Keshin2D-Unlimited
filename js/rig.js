@@ -52,6 +52,13 @@ export function setupRig(env) {
   //   domeZ      後頭部の丸みの中心の奥行き（− = 後ろ）。球の外形は、どちらを向いても同じ大きさの丸なので、形は変えずに、位置だけを動かす
   //              てっぺんの線は、後頭部の丸みの奥にも描く（avatar.js の描画リスト）: 後頭部が出てきた所では、その後ろに隠れて、前髪と後頭部がひとつながりの髪に見え、
   //              頭のふちに残っている所では、そのまま見える。手前の線（正面で、もとの絵と同じに見せる物）は、後頭部が出はじめたら消す（lineA）
+  //   domeMix    [y0, y1]（モデルの座標。書かなければ、無し）: dome に、毛先まで続く後ろ髪のレイヤー（後頭部を描いてあるキャラの「後頭部」）を書いたとき、
+  //              y0 より上だけを丸として動かし、y1 へ向かって、もとの後ろ髪の動きへ、なめらかに戻す（全部を丸として動かすと、下を向いたとき、背中の髪まで持ち上がる）
+  //   rimL・rimR  [[y, 倍率], ...]（モデルの座標。書かなければ、無し）: 画面の左・右のふちだけ、丸みの半幅の倍率を、高さごとに変える（1.1 = 1 割せまい頭として数える）。
+  //              前の髪が、片側だけせまく描いてあるキャラは、そのふちが、丸みの内側（奥行きの大きい所）に入って、横を向くと、耳の高さのふちだけが余分に動き、
+  //              頭の外形がへこんで見えた。ふちの奥行きが、高さによらず、なだらかになるように決める。まん中の前髪（半幅の 0.35 倍まで）は変えない
+  //   capHold    [x0, x1]（モデルの座標。書かなければ、無し）: もとの髪（cap）とてっぺんの線の、ばねの揺れを、x0 の側で 0 にし、x1 へ向かって、もとの揺れへ、なめらかに戻す
+  //              （x0 > x1 と書くと、右のふち）。cap は前髪のばねで揺れるが、横の髪の房は、根元が動かない。髪が大きく揺れると、頭のふちのつなぎ目だけが、折れて見えた
   const HR = (() => {
     const d = q.has('headRound') ? (+q.get('headRound') ? (model.headRound && typeof model.headRound === 'object' ? model.headRound : {}) : null) : model.headRound === true ? {} : (model.headRound || null);
     if (!d) return null;
@@ -59,7 +66,9 @@ export function setupRig(env) {
     const o = { front: num('front', 1.05), upTop: num('upTop', 0), downTop: num('downTop', d.dome ? -0.25 : -0.8), chinUp: num('chinUp', 0.71), jawUp: num('jawUp', 0.46), chinDown: num('chinDown', 0.55),
       upK: num('upK', 0.95), downK: num('downK', 1.0), mouthK: num('mouthK', 1.2), eyeIn: num('eyeIn', 0.45), yawEdge: num('yawEdge', 0.5), earDown: num('earDown', d.dome ? 1 : 0.3), domeZ: num('domeZ', -0.6), w: num('w', 1.22) * R0 };
     const f = LAYERS.filter((L) => L.path === '頭/前髪' && L.w > 8);
-    o.dome = d.dome || null; o.line = d.line || null; o.cap = d.cap || null;
+    o.dome = d.dome || null; o.line = d.line || null; o.cap = d.cap || null; o.mix = Array.isArray(d.domeMix) && d.domeMix.length === 2 ? d.domeMix : null;
+    o.rimL = Array.isArray(d.rimL) && d.rimL.length ? knots(d.rimL) : null; o.rimR = Array.isArray(d.rimR) && d.rimR.length ? knots(d.rimR) : null;
+    o.hold = Array.isArray(d.capHold) && d.capHold.length === 2 ? d.capHold : null;
     o.top = num('top', f.length ? Math.min(...f.map((L) => L.y)) : FACE_TOP - 120); o.cy = num('cy', o.top + 0.82 * o.w);
     // てっぺんのふちの奥行き。上向きと下向きで違うので、正面の近く（上下 約 4°）で、なめらかに切り替える（帽子の hatDome と同じ）。
     // 高さへの効き方は、両端がなだらかな S 字: 広い所（cy）で急に効き始めると、分け目の線が折れ、てっぺんで傾きが残ると、頭がとがり、ふちの線の凹凸が目立つ
@@ -68,7 +77,10 @@ export function setupRig(env) {
     // ふちの効きは、中心からの近さの 2 乗で弱める（分け目の弧は、頭のふちほど動かない）。
     // r2（中心からの近さの 2 乗）は、0.75 から先を、なだらかに 0.9 で頭打ちにする: ふちの線の帯では、奥行きがほとんど変わらない（線が、上を向いたときに細くつぶれず、途中で折れない）
     o.z = (x, y, ek) => {
-      const u = (x - HX) / o.w, v = Math.max(0, (o.cy - y) / (o.cy - o.top)), q2 = u * u + v * v, t = clamp((q2 - 0.75) / 0.3, 0, 1), r2 = q2 < 0.75 ? q2 : 0.75 + 0.3 * (t - t * t / 2);
+      let u = (x - HX) / o.w;
+      const rim = u < 0 ? o.rimL : o.rimR;
+      if (rim) u *= 1 + (rim(y) - 1) * sstep(0.35, 0.8, Math.abs(u));
+      const v = Math.max(0, (o.cy - y) / (o.cy - o.top)), q2 = u * u + v * v, t = clamp((q2 - 0.75) / 0.3, 0, 1), r2 = q2 < 0.75 ? q2 : 0.75 + 0.3 * (t - t * t / 2);
       return o.front * R0 * (1 - r2) + ek * o.edge(y) * r2;
     };
     return o;
@@ -344,7 +356,7 @@ export function setupRig(env) {
   // 頭のてっぺんのふちに付いた耳の、上下の奥行き（parts.js の makeFrame。headRound が無いモデルでは null）
   const crownZ = HR ? (y) => HR.edge(y) * (pose.sinP < 0 ? HR.earDown : 1) : null;
   // 後頭部の丸み（headRound の dome・line・cap。parts.js の classify）。lineA: てっぺんの線の濃さ
-  const headDome = HR && HR.dome ? { dome: HR.dome, line: HR.line, cap: HR.cap, cy: HR.cy, z: HR.domeZ, lineA: () => {
+  const headDome = HR && HR.dome ? { dome: HR.dome, line: HR.line, cap: HR.cap, mix: HR.mix, hold: HR.hold, cy: HR.cy, z: HR.domeZ, lineA: () => {
     // 後頭部の丸みが、てっぺんの線の両端（まん中から、丸みの半径の 0.4 倍）で、前髪のふちより外へ出ている長さ（画素。大きい側）
     const up = ((HR.domeZ - 0.1 * HR.front) * R0 - 0.9 * HR.edge(HR.top)) * tune.depth * pose.sinP + (HR.cy - HR.top) * (1 - pose.cosP);
     return 1 - sstep(3, 16, 0.4 * Math.abs(HR.domeZ * R0 * tune.depth * pose.sinY) + 0.85 * up);

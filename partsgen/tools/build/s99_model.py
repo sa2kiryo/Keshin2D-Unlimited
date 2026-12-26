@@ -92,13 +92,21 @@ if PIN_PIECES:
 #   anchor は、付いている点（そのレイヤーの箱の中の割合。書かなければ、まん中）。follow は、房の名前か "auto"（その点を覆う、いちばん上の前の髪の房）。
 #   同じ飾りに付いた揺れ物（リボン・鎖）は、extras.physics に "frame": {"pin": "<レイヤーの名前>"} と書いて、同じ板に乗せる。
 #   前は、髪飾りの全部を、エンジンの決まった 1 点で動かしていて、横を向くと、留めている髪より約 40 画素 遅れて動いた（付け根が滑る）
+#   ツノのように、房ではなく頭に付いた物は、"surf": "dome", "z": -0.2, "zx": 0.5 のように、頭の中での奥行きを書く（akuma。左右は hat_parts で分ける）
 for n_, sp_ in (EXTRAS.get("pins") or {}).items():
+    if n_.startswith("_"):
+        continue
     if n_ not in LAYER_BY_:
         print("extras.pins: %s は入れません（その名前のレイヤーが、モデルにありません）" % n_)
         continue
     l_, pv_ = LAYER_BY_[n_], sp_.get("anchor", [0.5, 0.5])
     a_ = [round(l_["x"] + pv_[0] * l_["w"], 1), round(l_["y"] + pv_[1] * l_["h"], 1)]
     fo_ = sp_.get("follow", "auto")
+    if sp_.get("surf"):
+        # 房に留めず、頭に付いた物（ツノなど）: 面と奥行きを、そのまま渡す（エンジンの makeFrame の surf・z・zx・stand）
+        MODEL.setdefault("rigidPins", {})[n_] = dict({"anchor": a_}, **{k_: sp_[k_] for k_ in ("surf", "z", "zx", "stand") if k_ in sp_})
+        print("extras.pins: %s 付いている点 %s 面 %s" % (n_, a_, sp_["surf"]))
+        continue
     MODEL.setdefault("rigidPins", {})[n_] = {"anchor": a_, "follow": cover_clump_(*a_) if fo_ == "auto" else fo_}
     print("extras.pins: %s 付いている点 %s 房 %s" % (n_, a_, MODEL["rigidPins"][n_]["follow"]))
 if CHAR.get("talkDemo"):

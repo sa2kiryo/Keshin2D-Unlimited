@@ -208,10 +208,20 @@ export async function setupParts(env) {
       if (pe) return { cell: 40, deform: (x, y, out) => { f.apply(x, y, out); pinTwitch(pe, f, out); } };   // ピンの飾りの目（model.pinEyes）: 小さな「ぴくっ」
       return { cell: 40, deform: (x, y, out) => f.apply(x, y, out) };
     }
+    // 描いてある後ろ髪の、上の部分だけを、後頭部の丸みとして動かす（headRound の domeMix）。下は、もとの後ろ髪の動きのまま
+    if (headDome && headDome.mix && n === headDome.dome) {
+      const p = CLUMPS && CLUMPS[n] ? clumpPart(L, CLUMPS[n]) : hairPart(L, null, HAIR_SHELL[n] || SHELL.back2, 560, L.y + L.h - 560);
+      const f = makeFrame({ surf: 'dome', z: headDome.z, anchor: [HX, headDome.cy], stand: true }), base = p.deform, [y0, y1] = headDome.mix, o = [0, 0];
+      return Object.assign(p, { deform: (x, y, out) => {
+        base(x, y, out);
+        const w = 1 - sstep(y0, y1, y);
+        if (w > 0) { f.apply(x, y, o); out[0] = lerp(out[0], o[0], w); out[1] = lerp(out[1], o[1], w); }
+      } });
+    }
     if (CLUMPS && CLUMPS[n]) return clumpPart(L, CLUMPS[n]);
     if (headDome && n === headDome.dome) { const f = makeFrame({ surf: 'dome', z: headDome.z, anchor: [HX, headDome.cy], stand: true }); return { cell: 80, deform: (x, y, out) => f.apply(x, y, out) }; }
     // てっぺんの線: もとの髪（cap）から分けた物なので、もとの髪と同じ場所・同じ揺れで動かす
-    if (headDome && n === headDome.line) { const C = byName[headDome.cap] || L; return Object.assign(hairPart(C, bangsGroup(C.name), CLUMPS ? SHELL.clumpFront : SHELL.bangs, C.y, C.h), { alpha: headDome.lineA }); }
+    if (headDome && n === headDome.line) { const C = byName[headDome.cap] || L; return Object.assign(hairPart(C, bangsGroup(C.name), CLUMPS ? SHELL.clumpFront : SHELL.bangs, C.y, C.h, 1, headDome.hold), { alpha: headDome.lineA }); }
     if (path === '結び髪') {
       const grp = n === '下髪' ? 'tail' : n === 'アホ毛' ? 'ahoge' : null;
       return hairPart(L, grp, HAIR_SHELL[n], L.y + (n === 'アホ毛' ? L.h : 0), n === 'アホ毛' ? -L.h : L.h);
@@ -283,7 +293,7 @@ export async function setupParts(env) {
     if (path.startsWith('頭/顔/瞳L')) return eyePart(L, 'L');
     if (path === '頭/顔/眉毛') return browPart(L, n.endsWith('R') ? 'R' : 'L');
     // model.json の hairRigid に名前のあるレイヤー（編み込みなど）は、頭に付けたまま動かす（ばねで揺らさない）
-    if (path === '頭/前髪') return hairPart(L, (model.hairRigid || []).includes(n) ? null : bangsGroup(n), CLUMPS ? SHELL.clumpFront : SHELL.bangs, L.y, L.h);
+    if (path === '頭/前髪') return hairPart(L, (model.hairRigid || []).includes(n) ? null : bangsGroup(n), CLUMPS ? SHELL.clumpFront : SHELL.bangs, L.y, L.h, 1, headDome && n === headDome.cap ? headDome.hold : null);
     // model.json の pinAttach が "skin" なら、髪飾りを、頭の面に沿って点ごとに動かす（頭の左右の上に 2 つある結び目のリボンなど。
     // 前髪の上のヘアピン用の pin は、奥行きが前髪と同じで、1 つの塊として動くので、頭の横の飾りは、横を向くと内側へ動きすぎる）。書かなければ前と同じ
     if (path === '頭/ピン留め') return model.pinAttach === 'skin' ? { cell: 30, deform: (x, y, out) => { surfMap(SKIN, x, y, out); headPose(out); } } : groupPart(pin, 30);

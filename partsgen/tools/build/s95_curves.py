@@ -62,6 +62,8 @@ def bottom_edge(name):
 
 def row_halfwidth(name):
     a, px, py = alpha_of[name]
+    if name in CURVE_SHAPE:                # 見えない所を消したレイヤー: 消す前の形で測る（layer_cut_curve の keep_shape）
+        a, px, py = place(np.zeros(CURVE_SHAPE[name].shape + (3,), np.float32), CURVE_SHAPE[name])[1], -PADX, -PADY
     rows = np.where((a > 0.5).any(1))[0]
     ya, yb = rows.min(), rows.max()
     hw, cx = [], []

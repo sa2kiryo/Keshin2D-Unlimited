@@ -173,7 +173,7 @@ function hairPose(x, y, out) {
   out[0] = PIV[0] + rx * ca - ry * sa + lerp(pose.ox, tmp[0] - x, h);
   out[1] = PIV[1] + rx * sa + ry * ca + lerp(pose.oy, tmp[1] - y, h);
 }
-function hairPart(L, grp, S, root, len, amp = 1) {   // amp: 揺れの大きさの倍率（帽子のふちなど、少しだけ揺らすもの）
+function hairPart(L, grp, S, root, len, amp0 = 1, hold = null) {   // amp0: 揺れの大きさの倍率（帽子のふちなど、少しだけ揺らすもの）。hold: [x0, x1] の x0 の側では揺らさない（headRound の capHold）
   // bangs（前髪・髪の下地・帽子）は、重なって 1 つに見える物なので、同じばねを使う。ずれると、下地が前髪のふちからのぞく
   let s = !SWAY[grp] ? null : grp === 'bangs' ? (swayByLayer['#bangs'] || (swayByLayer['#bangs'] = swayInst(grp))) : swayInst(grp);
   if (s && L.w > 900 && (grp === 'back' || grp === 'tail')) {
@@ -190,7 +190,7 @@ function hairPart(L, grp, S, root, len, amp = 1) {   // amp: 揺れの大きさ�
   return {
     cell: S.zAt ? 20 : 40,   // headRound のときは、頭のふちの線がなめらかに曲がるよう、細かくする
     deform: (x, y, out) => {
-      const t = clamp((y - root) / len, 0, 1);
+      const t = clamp((y - root) / len, 0, 1), amp = hold ? amp0 * sstep(hold[0], hold[1], x) : amp0;
       // 房ごとに動きをずらす（ねらい: さらさら + 弾力）。
       // 横位置 x で決まる「遅れ」と「振れ幅」を持たせ、隣り合う房が少しずつ違うタイミングで動くようにする。
       // 遅れは、ばねの速さ w を使って「少し前の振れ角」を近似する。毛先は行きすぎたぶんだけ余計にしなる
