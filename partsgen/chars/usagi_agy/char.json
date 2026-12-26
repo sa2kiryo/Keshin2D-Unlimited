@@ -54,7 +54,7 @@
  "body_xmax": 3200,
  "view": {"cy": 770, "zoom": 0.80},
  "tune": {
-  "yawMax": 20, "upMax": 16, "downMax": 28, "rollMax": 25,
+  "yawMax": 23, "upMax": 20.5, "downMax": 22, "rollMax": 25,
   "depth": 0.85, "sway": 1.8, "solid": 1, "turn": 1.0,
   "strand": 1, "fluff": 1, "exprLive": 1, "link": 1,
   "bodyMove": 1, "lash": 1, "browBounce": 1, "faceFit": 1,
@@ -62,6 +62,7 @@
   "bodyTurn": 1, "legSway": 1
  },
  "params": {"mouthForm": -0.1, "mouthWidth": 0.91, "browShow": 0.55},
+ "headRound": {"dome": "後頭部の丸み", "line": "てっぺんの線", "cap": "頭頂ベース"},
  "browAmp": 22,
  "lashOver": 0,
  "lidShadow": [9, 0.42],
@@ -168,6 +169,7 @@
     "id": "earL",
     "label": "うさぎの耳（画面左）",
     "preset": "lop_ear",
+    "frame": {"surf": "crown", "z": -0.1, "zx": 0.62, "stand": false},
     "layers": ["うさ耳左"],
     "pivot": [0.878, 0.8],
     "expr": {
@@ -183,6 +185,7 @@
     "id": "earR",
     "label": "うさぎの耳（画面右）",
     "preset": "lop_ear",
+    "frame": {"surf": "crown", "z": -0.1, "zx": 0.62, "stand": false},
     "layers": ["うさ耳右"],
     "pivot": [0.111, 0.778],
     "expr": {
@@ -486,6 +489,26 @@
   },
   {
    "op": "hair"
+  },
+  {
+   "op": "head_dome",
+   "from": "頭頂ベース",
+   "name": "後頭部の丸み",
+   "line": "てっぺんの線",
+   "gap": ["うさ耳左", "うさ耳右"],
+   "under": "ハーフツイン左"
+  },
+  {
+   "op": "layer_cut_top",
+   "layer": "肩下おろし髪左",
+   "y": 1236,
+   "feather": 110
+  },
+  {
+   "op": "layer_cut_top",
+   "layer": "肩下おろし髪右",
+   "y": 1236,
+   "feather": 110
   }
  ],
  "legIK": {

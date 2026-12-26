@@ -1,0 +1,135 @@
+# -*- coding: utf-8 -*-
+# layer_ops の処理「head_dome」: 頭のてっぺんの髪の外形から、その奥に置く「後頭部の丸み」を作る
+# 実行役は build/s70_layer_ops.py（char.json の layer_ops の順に呼ぶ）。ほかの段階と同じ名前の場所（globals）で動く（spec・CHAR・np・cv2 など）。
+
+# ---------- 後頭部の丸み（char.json の layer_ops の {"op": "head_dome", ...}。{"op": "hair"} より後ろに書く。書かなければ、しない = 前と同じ）
+#   {"op": "head_dome", "from": "頭頂ベース", "name": "後頭部の丸み", "line": "てっぺんの線", "under": すぐ下に置く相手, "gap": [左の耳, 右の耳]}
+#   絵 1 枚から作った頭には、前から見える髪しか無い。下や斜め下を向くと、前髪の面だけが縦に伸びて、頭が卵の形に見えた。
+#   お手本の動画の頭は、前髪の丸みの後ろに、もう 1 つの丸（後頭部）があり、下を向くと、耳の後ろ・髪飾りの後ろから、それが出てくる。
+#   作る物（動かし方は、エンジンの js/rig.js の headRound.dome。char.json の headRound に、同じ名前を書く）:
+#   1. name: from の外形に内側から合わせた、なめらかな丸。輪郭線・そのすぐ内側の明るいふち・塗りの色は、from の、てっぺんの線の断面の色を写す。
+#      正面では、from の後ろに、全部隠れる。下の端は、髪飾りの高さから下へ、だんだん透明にする
+#   2. line: from のてっぺんの線のうち、gap の 2 枚（頭の上の耳）の間だけを、別のレイヤーに分ける。下を向いたとき、この線を消すと、
+#      前髪と後頭部が、ひとつながりの髪に見える（残すと、前髪が、かぶり物のふちに見えた）。gap は、耳の無いキャラでは [左の x, 右の x]（3 倍の絵の画素）
+#   数の指定（書かなければ、下の値）: inset 2（外形より内側へ入れる画素）・drop 0.055（丸を下げる量。丸みの高さの割合。
+#   下げないと、横を向いたとき、前髪の丸と後頭部の丸が同じ高さに並び、てっぺんが 2 つのこぶに見えた）・taper 110（線が消えていく長さ）・fade [0.05, 0.5]（下の端を透明にする範囲。いちばん広い所から下へ、丸みの高さの割合）
+def op_head_dome(hd_, k_):
+    names_ = [n_ for n_, *_ in spec]
+    src_ = hd_.get("from", "頭頂ベース")
+    if src_ not in names_ or spec[names_.index(src_)][2] is None:
+        print("head_dome: %s はありません" % src_); return
+    i_ = names_.index(src_); it_ = spec[i_]
+    # もとの髪のまわりだけを切り出した窓で作る（髪のレイヤーは、切り出した絵 Sparse で持っている。x・y は窓の左上 = 3 倍の絵の画素）
+    sp_ = it_[2]
+    if isinstance(sp_, Sparse):
+        r0_, a0_, wx_, wy_ = sp_.rgb, sp_.a, sp_.x, sp_.y
+    else:
+        q_ = np.where(sp_[1] > 0.003); wy_, wx_ = int(q_[0].min()), int(q_[1].min())
+        r0_, a0_ = (v[wy_:q_[0].max() + 1, wx_:q_[1].max() + 1] for v in sp_)
+    PD_ = 40
+    H_, W_ = a0_.shape[0] + 2 * PD_ + 500, a0_.shape[1] + 2 * PD_
+    r_ = np.zeros((H_, W_, 3), np.float32); a_ = np.zeros((H_, W_), np.float32)
+    r_[PD_:PD_ + a0_.shape[0], PD_:PD_ + a0_.shape[1]] = r0_; a_[PD_:PD_ + a0_.shape[0], PD_:PD_ + a0_.shape[1]] = a0_
+    wx_ -= PD_; wy_ -= PD_
+    def sparse_(rr_, aa_):
+        o_ = Sparse.__new__(Sparse)
+        q_ = np.where(aa_ > 0.003); y0_, y1_, x0_, x1_ = q_[0].min(), q_[0].max() + 1, q_[1].min(), q_[1].max() + 1
+        o_.rgb, o_.a, o_.x, o_.y = rr_[y0_:y1_, x0_:x1_].astype(np.float32), aa_[y0_:y1_, x0_:x1_].astype(np.float32), int(x0_ + wx_), int(y0_ + wy_)
+        return o_
+    def win_alpha_(v_):                                              # ほかのレイヤーの不透明度を、同じ窓で切り出す
+        f_ = v_.full_alpha() if isinstance(v_, Sparse) else v_[1]
+        o_ = np.zeros((H_, W_), np.float32)
+        y0_, x0_ = max(wy_, 0), max(wx_, 0); y1_, x1_ = min(wy_ + H_, f_.shape[0]), min(wx_ + W_, f_.shape[1])
+        o_[y0_ - wy_:y1_ - wy_, x0_ - wx_:x1_ - wx_] = f_[y0_:y1_, x0_:x1_]
+        return o_
+    op_ = a_ > 0.5
+    # 外形の点: 行ごとの左右の端。幅がいちばん広い行まで（その下は、髪飾りと横髪の後ろ）
+    rows_ = np.where(op_.any(1))[0]
+    lo_ = np.array([np.argmax(op_[y]) for y in rows_], np.float32); hi_ = np.array([W_ - 1 - np.argmax(op_[y, ::-1]) for y in rows_], np.float32)
+    n_ = int(np.argmax(hi_ - lo_)) + 1
+    ys_, lo_, hi_ = rows_[:n_].astype(np.float32), lo_[:n_], hi_[:n_]
+    cx_ = float(np.median((lo_ + hi_)[n_ // 4:]) / 2); top_ = float(ys_[0])
+    px_ = np.concatenate([lo_, hi_]) - cx_; py_ = np.concatenate([ys_, ys_])
+    # 丸（|x/a|^n + |y/b|^n = 1 の上の側）を合わせる。はみ出しは、内側のすき間より重く見る
+    best_ = None
+    for cy_ in np.arange(ys_[-1] - 0.05 * (hi_[-1] - lo_[-1]), ys_[-1] + 0.25 * (hi_[-1] - lo_[-1]), 6.0):
+        b_ = cy_ - top_
+        for ax_ in np.arange(0.96, 1.06, 0.005) * (hi_[-1] - lo_[-1]) / 2:
+            for p_ in (1.9, 2.0, 2.1, 2.2, 2.3):
+                rr_ = (np.abs(px_ / ax_) ** p_ + np.clip((cy_ - py_) / b_, 0, None) ** p_) ** (1 / p_)
+                d_ = (1 - rr_) * b_                                  # ＋: 外形の点が、丸の内側（= 丸がはみ出す）
+                c_ = float(np.mean(np.where(d_ > 0, 3 * d_ * d_, d_ * d_)))
+                if best_ is None or c_ < best_[0]:
+                    best_ = (c_, cy_, ax_, p_, float(np.percentile(d_, 98)))
+    _, cy_, ax_, p_, over_ = best_
+    cut_ = max(over_, 0) + float(hd_.get("inset", 2))
+    b_ = cy_ - top_
+    cy_ += float(hd_.get("drop", 0.055)) * b_
+    # 断面: 外形からの深さごとの色（てっぺんの、まん中の 4 割の幅で）
+    dt_ = cv2.distanceTransform(np.pad(op_, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]
+    yy_, xx_ = np.mgrid[0:H_, 0:W_].astype(np.float32)
+    near_ = op_ & (np.abs(xx_ - cx_) < 0.4 * ax_) & (yy_ < top_ + 0.25 * b_)
+    DEEP_ = 24
+    prof_ = np.stack([np.median(r_[near_ & (dt_ > d - 0.5) & (dt_ <= d + 0.5)], 0) for d in range(1, DEEP_ + 1)])
+    # 丸の内側の深さ（画素）。下の半分は、同じ丸の続き
+    ex_ = np.abs(xx_ - cx_) / ax_; ey_ = np.abs(cy_ - yy_) / b_
+    f_ = np.maximum((ex_ ** p_ + ey_ ** p_) ** (1 / p_), 1e-3)
+    gx_ = (ex_ / f_) ** (p_ - 1) / ax_; gy_ = (ey_ / f_) ** (p_ - 1) / b_
+    dep_ = (1 - f_) / np.maximum(np.hypot(gx_, gy_), 1e-6) - cut_
+    t_ = np.clip(dep_, 0, DEEP_ - 1); t0_ = np.floor(t_).astype(int); t1_ = np.minimum(t0_ + 1, DEEP_ - 1); w_ = (t_ - t0_)[..., None]
+    dr_ = prof_[t0_] * (1 - w_) + prof_[t1_] * w_
+    f0_, f1_ = hd_.get("fade", [0.05, 0.5])
+    s_ = np.clip((yy_ - (cy_ + f0_ * b_)) / max(1.0, (f1_ - f0_) * b_), 0, 1)
+    da_ = np.clip(dep_ + 0.5, 0, 1) * (1 - s_ * s_ * (3 - 2 * s_))
+    # てっぺんの線を分ける範囲: 外形の線のうち、両側の耳の間
+    gap_ = hd_.get("gap") or []
+    line_ = None
+    if hd_.get("line") and len(gap_) == 2:
+        if all(isinstance(g, str) for g in gap_):
+            ends_ = []
+            for g in gap_:
+                if g not in names_ or spec[names_.index(g)][2] is None:
+                    print("head_dome: %s はありません（てっぺんの線は、分けません）" % g); ends_ = None; break
+                ea_ = win_alpha_(spec[names_.index(g)][2]) > 0.5
+                rim_ = (cv2.dilate(op_.astype(np.uint8), ell(17)) > 0) & ~op_ & ea_          # 外形のすぐ外で、耳のある所
+                xs_ = np.where(rim_.any(0))[0]
+                ends_.append(None if not len(xs_) else float(xs_.max() if xs_.mean() < cx_ else xs_.min()))
+            gap_ = sorted(ends_) if ends_ and None not in ends_ else None
+        else:
+            gap_ = sorted(float(g) - wx_ for g in gap_)
+        if gap_:
+            tp_ = float(hd_.get("taper", 110))
+            m_ = np.clip(np.minimum(xx_ - gap_[0], gap_[1] - xx_) / tp_, 0, 1) * (yy_ < top_ + 0.35 * b_)
+            dep2_ = np.where(op_, dt_, 0)
+            mc_ = np.clip(1.5 * m_ - 0.5, 0, 1); mc_ = mc_ * mc_ * (3 - 2 * mc_)            # 線の下の塗りを直す強さ（線を分けた所の内側だけ）
+            band_ = np.clip((DEEP_ + 6 - dep2_) / 10.0, 0, 1)                                 # 線と、明るいふちの深さ
+            la_ = a_ * np.clip(3 * m_, 0, 1) * band_
+            # 線の下の塗り: 列ごとに、線とふちのすぐ内側の色を、上へ延ばす
+            fc_ = np.zeros((W_, 3), np.float32); fw_ = np.zeros(W_, np.float32)
+            for x_ in range(int(gap_[0]), int(gap_[1]) + 1):
+                c0_ = np.where(op_[:, x_])[0]
+                if len(c0_):
+                    y0_ = c0_[0] + DEEP_ - 4; fc_[x_] = r_[y0_:y0_ + 6, x_].mean(0); fw_[x_] = 1
+            kn_ = cv2.getGaussianKernel(81, 18).ravel()
+            fc_ = np.stack([np.convolve(fc_[:, c] * fw_, kn_, "same") for c in range(3)], 1) / np.maximum(np.convolve(fw_, kn_, "same"), 1e-3)[:, None]
+            k3_ = (mc_ * np.clip((DEEP_ - dep2_) / 8.0, 0, 1))[..., None]
+            cr_ = r_ * (1 - k3_) + fc_[None] * k3_
+            ca_ = a_ * (1 - mc_) + mc_ * np.minimum(a_, np.clip((dep2_ - 7) / 6.0, 0, 1))    # 塗りの上の端は、線の内側のふちで終わらせる（奥に描いた線が、もとの太さで見える）
+            spec[i_] = it_[:2] + (sparse_(cr_, ca_),) + it_[3:]
+            spec.insert(i_ + 1, (hd_["line"],) + it_[1:2] + (sparse_(r_, la_),) + it_[3:])
+            line_ = [g + wx_ for g in gap_]
+    names_ = [n_ for n_, *_ in spec]
+    u_ = hd_.get("under")
+    j_ = names_.index(u_) if u_ in names_ else 0
+    spec.insert(j_, (hd_["name"], "後ろ髪", sparse_(dr_, da_), False))
+    print("head_dome: %s を作った（半幅 %d・高さ %d・外形より %.0f 画素 内側%s）" % (
+        hd_["name"], ax_, b_, cut_, "。てっぺんの線は x %d〜%d" % tuple(line_) if line_ else ""))
+    if check_on_():
+        g_ = np.full((H_, W_, 3), 150, np.float32)
+        def on_(bg_, rr_, aa_):
+            return bg_ * (1 - aa_[..., None]) + rr_ * aa_[..., None]
+        cap_ = (cr_, ca_) if line_ else (r_, a_)
+        save_check_("head_dome.png", np.hstack([on_(g_, dr_, da_), on_(g_, *cap_), on_(on_(g_, dr_, da_), *cap_)]).astype(np.uint8))
+
+
+LAYER_OP_FUNCS["head_dome"] = op_head_dome

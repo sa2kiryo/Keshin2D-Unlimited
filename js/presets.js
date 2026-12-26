@@ -34,7 +34,7 @@ export const TUNE = [
   // 左右 41°・上 13°・下 30°まで振ると崩れるので、9 方向のボタンで見ながら決めた値を既定にしている。
   // モデルごとの値は model.json の tune で置き換える
   { key: 'yawMax', label: '左右の上限(°)', min: 5, max: 33, def: 20, step: 0.5 },
-  { key: 'upMax', label: '上向きの上限(°)', min: 0, max: 16, def: 5, step: 0.5 },
+  { key: 'upMax', label: '上向きの上限(°)', min: 0, max: 24, def: 5, step: 0.5 },
   { key: 'downMax', label: '下向きの上限(°)', min: 0, max: 31, def: 5, step: 0.5 },
   { key: 'rollMax', label: 'かしげの上限(°)', min: 0, max: 25, def: 18, step: 0.5 },
   { key: 'depth', label: '顔の奥行き', min: 0.5, max: 1.3, def: 1 },

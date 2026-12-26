@@ -79,7 +79,7 @@ Keshin2D Unlimited は、ろてじんさんの [Keshin2D](https://github.com/rot
 
 **しろ（`shiro`）** — 白髪に立ち耳、横で結んだ長い髪が特徴のクール系モデルです。モデルは `models/shiro/`、設定と指示文は `partsgen/chars/shiro/` にあります。
 
-**うさぎv2（`usagi_agy`）** — うさぎと同じ絵から作った別版です。パネルで初代と切り替えられます。モデルは `models/usagi_agy/`、設定と指示文は `partsgen/chars/usagi_agy/` にあり、元の絵は `partsgen/chars/usagi/src.png` を共用します。
+**うさぎv2（`usagi_agy`）** — うさぎと同じ絵から作った別版です。パネルで初代と切り替えられます。モデルは `models/usagi_agy/`、設定と指示文は `partsgen/chars/usagi_agy/` にあり、元の絵は `partsgen/chars/usagi/src.png` を共用します。頭の動きのお手本にした動画（頭を 1 周まわした 9 秒）は `partsgen/chars/usagi_agy/ref/head_circle_reference.mp4` です。
 
 **うさぎ（`usagi`）** — 全身のモデル。うさ耳・スカートと白いペチコート・腕（肩と肘）・胸と袖のリボンが揺れ、体が上下にふわっと弾みます。髪飾りのうさぎは、ときどき、きょろきょろ・まばたきをします。
 
@@ -254,7 +254,7 @@ http://127.0.0.1:8770/index.html?model=usagi&ui=0&bg=transparent
 ## ライセンス
 
 - プログラム（`js/`・`tools/`・`partsgen/` ほか）は [MIT License](LICENSE) です（もとにした Keshin2D の著作権表示「ろてじん」を残し、Kakko の著作権表示を足しています）。Apache License 2.0 の物が 2 つあります: `vendor/mediapipe/` に同梱した MediaPipe と、PuruPuru PNGTuber の式と定数を書き直して使った所（`js/sway.js` の瞳のぷるん・`js/input/auto.js` のまばたきの時間）。
-- **うさぎ・うさぎv2・あくま・くろ・しろの絵**（`models/usagi/`・`models/akuma/`・`models/kuro/`・`models/shiro/`・`models/usagi_agy/` の絵、`partsgen/chars/usagi/src.png`・`partsgen/chars/akuma/src.png`・`partsgen/chars/kuro/src.png`・`partsgen/chars/shiro/src.png`、`docs/images/` の絵）は、Kakko の作品で、プログラムの MIT とは別の条件です（5 体とも同じ。下の「[同梱のキャラの絵の利用条件](#同梱のキャラの絵の利用条件)」）。
+- **うさぎ・うさぎv2・あくま・くろ・しろの絵**（`models/usagi/`・`models/akuma/`・`models/kuro/`・`models/shiro/`・`models/usagi_agy/` の絵、`partsgen/chars/usagi/src.png`・`partsgen/chars/akuma/src.png`・`partsgen/chars/kuro/src.png`・`partsgen/chars/shiro/src.png`、お手本の動画 `partsgen/chars/usagi_agy/ref/head_circle_reference.mp4`、`docs/images/` の絵）は、Kakko の作品で、プログラムの MIT とは別の条件です（5 体とも同じ。下の「[同梱のキャラの絵の利用条件](#同梱のキャラの絵の利用条件)」）。
 - 使わせてもらっている物と、そのライセンス: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ### 同梱のキャラの絵の利用条件

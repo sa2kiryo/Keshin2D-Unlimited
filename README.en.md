@@ -80,7 +80,7 @@ The window that opened (the black console) is a small local server. To stop it, 
 
 **shiro (しろ)** pairs white hair and upright ears with a long side ponytail. See `models/shiro/` and `partsgen/chars/shiro/`.
 
-**usagi_agy (うさぎv2)** is a second model built from the same illustration as usagi. Switch between them in the panel. See `models/usagi_agy/` and `partsgen/chars/usagi_agy/`. Both versions share `partsgen/chars/usagi/src.png`.
+**usagi_agy (うさぎv2)** is a second model built from the same illustration as usagi. Switch between them in the panel. See `models/usagi_agy/` and `partsgen/chars/usagi_agy/`. Both versions share `partsgen/chars/usagi/src.png`. The reference video for its head motion (one full head circle, 9 seconds) is `partsgen/chars/usagi_agy/ref/head_circle_reference.mp4`.
 
 **usagi (うさぎ)** — a full-body model. The bunny ears, the skirt and white petticoat, the arms (shoulders and elbows) and the chest and sleeve ribbons swing, and the body bounces softly. The bunnies on the hair clips look around and blink now and then.
 
@@ -258,7 +258,7 @@ The original Keshin2D is by rotejin ([rotejin/Keshin2D](https://github.com/rotej
 ## License
 
 - The code (`js/`, `tools/`, `partsgen/` and the rest) is under the [MIT License](LICENSE) (the copyright notice of the original Keshin2D, rotejin, is kept, and Kakko's is added). Two parts are under the Apache License 2.0: the MediaPipe files bundled in `vendor/mediapipe/`, and the code rewritten from PuruPuru PNGTuber's formulas and constants (the iris bounce in `js/sway.js` and the blink timing in `js/input/auto.js`).
-- **The usagi, usagi_agy, akuma, kuro and shiro artwork** (the images in `models/usagi/`, `models/usagi_agy/`, `models/akuma/`, `models/kuro/` and `models/shiro/`, `partsgen/chars/usagi/src.png`, `partsgen/chars/akuma/src.png`, `partsgen/chars/kuro/src.png` and `partsgen/chars/shiro/src.png`, and the pictures in `docs/images/`) is Kakko's work and is under its own terms, separate from the MIT License (the same terms for all five; see [Terms for the artwork of the bundled characters](#terms-for-the-artwork-of-the-bundled-characters) below).
+- **The usagi, usagi_agy, akuma, kuro and shiro artwork** (the images in `models/usagi/`, `models/usagi_agy/`, `models/akuma/`, `models/kuro/` and `models/shiro/`, `partsgen/chars/usagi/src.png`, `partsgen/chars/akuma/src.png`, `partsgen/chars/kuro/src.png` and `partsgen/chars/shiro/src.png`, the reference video `partsgen/chars/usagi_agy/ref/head_circle_reference.mp4`, and the pictures in `docs/images/`) is Kakko's work and is under its own terms, separate from the MIT License (the same terms for all five; see [Terms for the artwork of the bundled characters](#terms-for-the-artwork-of-the-bundled-characters) below).
 - Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ### Terms for the artwork of the bundled characters

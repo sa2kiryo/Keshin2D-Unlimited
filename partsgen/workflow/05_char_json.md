@@ -100,7 +100,7 @@ Keshin2D/                       このリポジトリ
 
 ## レイヤーの後処理を、行う順に並べる（`layer_ops`）
 
-上に出てくる、レイヤーの後処理（`underlay`・`split`・`joint_split`・`layer_cut_curve`・`layer_inpaint`・`skin_match`・`sclera_soft`・`layer_peel`・`layer_cut_top`・`hat_parts`・`layer_order`）は、`char.json` の `layer_ops` に、行う順に 1 本で並べて書ける（Unlimited のリファクタリングの段階 2）。1 つの処理は `{"op": "<種類>", ...}`（`...` は、種類ごとの別の項目に書いていたときと同じ）。
+上に出てくる、レイヤーの後処理（`underlay`・`split`・`joint_split`・`layer_cut_curve`・`layer_inpaint`・`skin_match`・`sclera_soft`・`layer_peel`・`layer_cut_top`・`hat_parts`・`layer_order`・`head_dome`）は、`char.json` の `layer_ops` に、行う順に 1 本で並べて書ける（Unlimited のリファクタリングの段階 2）。1 つの処理は `{"op": "<種類>", ...}`（`...` は、種類ごとの別の項目に書いていたときと同じ）。
 
 ```
 "layer_ops": [
@@ -114,9 +114,11 @@ Keshin2D/                       このリポジトリ
 ]
 ```
 
-- `{"op": "hair"}` は、髪（房・重ねる層の髪）を組み立てる所。その前の処理は、髪の無いレイヤーに、あとの処理は、髪を入れたあとのレイヤーに行う。書かなければ、種類ごとの、前と同じ所で行う（`layer_cut_top`・`hat_parts`・`layer_order` は髪のあと、ほかは髪の前）。
+- `{"op": "hair"}` は、髪（房・重ねる層の髪）を組み立てる所。その前の処理は、髪の無いレイヤーに、あとの処理は、髪を入れたあとのレイヤーに行う。書かなければ、種類ごとの、前と同じ所で行う（`layer_cut_top`・`hat_parts`・`layer_order`・`head_dome` は髪のあと、ほかは髪の前）。
+- **`head_dome`（後頭部の丸み）**: 絵 1 枚から作った頭には、前から見える髪しか無い。下や斜め下を向くと、前髪の面だけが縦に伸びて、頭が卵の形に見える。`{"op": "head_dome", "from": "頭頂ベース", "name": "後頭部の丸み", "line": "てっぺんの線", "gap": ["うさ耳左", "うさ耳右"], "under": "ハーフツイン左"}` で、`from` の外形に内側から合わせた丸を、`under` のすぐ下に作り（輪郭線と塗りの色は、`from` の線の断面から写す。画像生成は要らない）、両側の耳の間の線を、別のレイヤーに分ける。`gap` は、耳の無いキャラでは `[左の x, 右の x]`（3 倍の絵の画素）。動かすには、`headRound` に同じ名前を書く: `"headRound": {"dome": "後頭部の丸み", "line": "てっぺんの線", "cap": "頭頂ベース"}`。確認の絵は `_check/head_dome.png`（丸・線を分けた髪・重ねた物）。確かめ方: `yaw=-30&pitch=-25`・`yaw=-30`・`pitch=-7` を、`zoom=2.6&cx=1500&cy=230` で見て、てっぺんの線が二重にならない・途切れない・2 つのこぶにならない（なったら `drop` を大きく）
+- **`layer_cut_top`** は、髪の房にも使える。上の端が急に始まる後ろ髪は、横髪の間に、薄い横線になって見える（`usagi_agy` の肩下おろし髪。`feather` 110 で消えた）
 - 種類ごとの別の項目（もとの Keshin2D の書き方。`"underlay": [...]` など）は、もう読まない（書いてあると、道具が止まって知らせる）。
-- 処理の中身は `partsgen/tools/build/ops/<種類>.py`（1 つの処理 = 1 つの関数）。確認の絵は、どれも作業フォルダの `_check/`（`split_0.png`・`cut_curve_0.png`・`inpaint_0.png`・`skin_match.png`・`peel_0.png`。番号は、同じ種類の中での順番）。
+- 処理の中身は `partsgen/tools/build/ops/<種類>.py`（1 つの処理 = 1 つの関数）。確認の絵は、どれも作業フォルダの `_check/`（`split_0.png`・`cut_curve_0.png`・`inpaint_0.png`・`skin_match.png`・`peel_0.png`・`head_dome.png`。番号は、同じ種類の中での順番）。
 - 書かなかったときの相手（`skin_match`・`sclera_soft` の `ref` = 輪郭ベース、`sclera_soft` の `layers` = 白目R・白目L、`hat_parts` の帽子）は、`build/s10_setup.py` の `LAYER_NAMES` にまとめてある（道具が作る、決まった名前のレイヤー）。キャラに依る名前（腕左・スカートなど）は、道具に書かず、`char.json` にだけ書く。
 
 ## 動きの味付け（表情の切り替わり・連動・体・髪の房）
@@ -266,6 +268,7 @@ Keshin2D/                       このリポジトリ
 | `tune.mouthDownSize` | 下を向くと口を、標準（0.18）より、さらに小さくする（大きさ = 1 −（0.18 + この値）× sin(下向きの角度)） | `neon` 0.8（標準の 0.18 が入る前に、比べの絵から選んだ） |
 | `tune.mouthPitchBend` | 上下を向くと、口を、標準（0.45）より、さらに顔の丸みに沿って曲げる（下向きで口角が上がる） | `neon` 0.3（同上） |
 | `hatDome` | `true` か、値を書いた `{}`（書かなければ前と同じ）。帽子を、丸いドームとして動かす（「揺れ物」の章） | `kurage02` `true`（下を向くと、傘が平たくつぶれて、ふちの下に髪が長くのぞいていた。9 方向と、上下・左右に振る連続撮影で見た） |
+| `headRound` | `true` か、値を書いた `{}`（書かなければ前と同じ）。前の髪と頭のてっぺんを、球に近い 1 つの面として動かす。書かないと、前の髪の全部が、同じだけ手前にある浅い板で、下を向くと、てっぺんも前髪と一緒に下がって頭が縦につぶれ、上を向いても、分け目が頭のふちへ寄らない。値（`front`・`upTop`・`downTop`・`chinUp`・`jawUp`・`chinDown`・`upK`・`downK`・`mouthK`・`eyeIn`・`yawEdge`・`earDown`・`w`・`top`・`cy`・`domeZ`）の意味は `js/rig.js` の `HR` の説明。URL の `headRound=1`・`0` で前後を見比べ、`hr_downTop=-0.6` のように、1 つずつ試せる。**入れたら、`tune` の `yawMax`・`upMax`・`downMax` を、9 方向で見て決め直す**（同じ角度でも、動きが大きくなる）。頭の上の耳は `frame` の `surf` を `"crown"` にする（「揺れ物」の章の「ケモ耳」）。**下や斜め下を向いた頭が卵形に見えたら、`layer_ops` の `head_dome` で後頭部の丸みを作り、`dome`・`line`・`cap` に名前を書く**（書くと、前髪のふちを上へ伸ばす量 `downTop` の初期値が −0.8 → −0.25 になり、代わりに、後ろの丸みが出てくる） | `usagi_agy` `dome` あり・`yawMax` 23・`upMax` 20.5・`downMax` 22。頭を 1 周まわしたお手本の動画（`partsgen/chars/usagi_agy/ref/head_circle_reference.mp4`）で、点を追って、頭の角度と部品ごとの奥行きを逆算し、同じ角度の絵で、部品の位置を比べて決めた（顔と前髪の差は、両目の間隔の 6.9% → 4.4%、耳は 15.4% → 8.5%。後頭部は、お手本の外形に円を当てはめ、髪飾りの中点より、両目の間隔の約 0.65 倍 後ろにある、大きさの変わらない丸と分かった）。奥の目のはみ出し（`eyeedge.py`）は FIX 2 → 0。**ほかのキャラでは、まだ試していない**（頭の丸みの大きさは、前の髪のいちばん上と、顔の半幅から決める。髪の量が大きく違うキャラは `w`・`top`・`cy` を書く） |
 | `extras.pins`・`extras.physics` の `frame.pin`・`hang` | 髪に留めた飾りの本体を、留めている房に付いた板にし、同じ飾りのリボン・鎖を、その板に乗せる（「硬い小物」の章） | `kurage02`（花・リボン・鎖） |
 | `extras.physics` の `"base": true` | 追加で描かせた絵でなく、元からあるレイヤー（結んだ髪・ヘッドホンなど）も揺れ物にする | `pink02`（結んだ髪）・`neon`（ヘッドホン） |
 | `extras.physics` の `frame`・`type: rigid`・`stiff` | 「硬い小物」の章 | `neon` |

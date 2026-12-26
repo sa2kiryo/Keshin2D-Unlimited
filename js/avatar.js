@@ -143,7 +143,7 @@ const { U, WHITE, gl, gridMesh, makeMesh, makeTexture, stripMesh, uploadAll, upl
   $, status,
 });
 // ---- 頭の立体と姿勢 は rig.js
-const { BODY_BOTTOM, BODY_FEET, BODY_Y, EDGE_BAND, EYE_XZ, FACE_TOP, FIT_Z, HIP_STATIC, HX, JAW_K, MOUTH_LEAD_FIT, MOUTH_ROUND, PIV, R0, SHELL, SKIN, TILT_K, TILT_Y0, body, bodyT, headPose, makeGroup, pitchY, pose, sm, surfMap } = (await import('./rig.js?v=' + JS_V)).setupRig({
+const { BODY_BOTTOM, BODY_FEET, BODY_Y, EDGE_BAND, EYE_XZ, FACE_TOP, FIT_Z, HIP_STATIC, HX, JAW_K, MOUTH_LEAD_FIT, MOUTH_ROUND, PIV, R0, SHELL, SKIN, TILT_K, TILT_Y0, body, bodyT, headPose, makeGroup, pitchY, pose, sm, surfMap, crownZ, headDome } = (await import('./rig.js?v=' + JS_V)).setupRig({
   LAYERS, ST, clamp, lerp, model, q, sstep, tune,
 });
 // ---- 目 は eyes.js
@@ -188,7 +188,7 @@ function hairPart(L, grp, S, root, len, amp = 1) {   // amp: 揺れの大きさ�
   const lagL = 0.035 * Math.sin(cxL * 2.3 + L.y * 0.004) + 0.02 * cxL;
   const ampL = 1 + 0.18 * Math.sin(cxL * 3.1 + 1.3);
   return {
-    cell: 40,
+    cell: S.zAt ? 20 : 40,   // headRound のときは、頭のふちの線がなめらかに曲がるよう、細かくする
     deform: (x, y, out) => {
       const t = clamp((y - root) / len, 0, 1);
       // 房ごとに動きをずらす（ねらい: さらさら + 弾力）。
@@ -225,7 +225,7 @@ const { PHYS, PHYS_BY_LAYER, PHYS_SLIDERS, physPart, stepPhys } = (await import(
 const { cheeks, classify, makeFrame, nose, pin, pinFrame, stepPinEyes } = await (await import('./parts.js?v=' + JS_V)).setupParts({
   CLUMPS, CLUMP_DEF, DEG, EDGE_BAND, EYE_L, EYE_R, FACE, FIT_Z, HAIR_SHELL, HAT_SWAY, HX, JS_V, LAYERS, NECK_COMPLETE,
   NONE, PHYS_BY_LAYER, PIV, R0, SHELL, SKIN, ST, SWAY, TAU, TILT_Y0, USER, bangsGroup, body, bodyT, brows, byName, clamp, clumpPart,
-  clumpPose, cur, diffW, eyeTune, eyes, hairPart, hairPose, headPose, lerp, makeGroup, model, one, physPart, pitchY, pose, q, sstep,
+  clumpPose, crownZ, cur, diffW, eyeTune, eyes, hairPart, hairPose, headDome, headPose, lerp, makeGroup, model, one, physPart, pitchY, pose, q, sstep,
   surfMap, swayByLayer, tmp, get F() { return F; }, get mouse() { return mouse; },
 });
 // ---- 口 は mouth.js
@@ -334,6 +334,11 @@ function addPart(L) {
     if (L.name === 'ハイライト1R') for (const d of irisDiff('R')) draws.push({ p: d });
     if (L.name === 'ハイライト1L') for (const d of irisDiff('L')) draws.push({ p: d });
     if (L.path === '頭/顔/眉毛') browParts.push(p);
+  }
+  // てっぺんの線（headRound の line）は、後頭部の丸みのすぐ奥にも描く。後頭部が出てきた所だけ、線が隠れる
+  if (headDome && headDome.line) {
+    const i = draws.findIndex((d) => d.p && d.p.L.name === headDome.dome), ln = draws.find((d) => d.p && d.p.L.name === headDome.line);
+    if (i >= 0 && ln) draws.splice(i, 0, { p: ln.p, alpha: one });
   }
   // まつげを、髪の上にも重ねる（キーの形の目だけ。model.json の lashOver）
   const lashOver = q.num('lashOver') ?? model.lashOver;   // ?lashOver= で試せる

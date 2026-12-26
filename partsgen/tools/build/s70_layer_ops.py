@@ -15,7 +15,7 @@
 # 前の書き方（underlay・split・… を、種類ごとの別の項目に書く）は、もう読まない（書いてあれば、止まって知らせる。layer_ops に書き直す）。
 
 OPS_PRE_KINDS = ("underlay", "split", "joint_split", "layer_cut_curve", "layer_inpaint", "skin_match", "sclera_soft", "layer_peel")
-OPS_POST_KINDS = ("layer_cut_top", "hat_parts", "layer_order")
+OPS_POST_KINDS = ("layer_cut_top", "hat_parts", "layer_order", "head_dome")
 LAYER_OP_FUNCS = {}                 # 種類 → 関数（ops/<種類>.py が登録する）
 
 

@@ -1,7 +1,7 @@
 // レイヤーごとの動かし方（目・眉・肌・体の部品、硬い小物の板、髪飾りの目と脚の屈伸の読み込み、classify）。avatar.js から分けた（Unlimited のリファクタリングの段階 1。中身は変えていない）。
-// env: avatar.js の値と関数（CLUMPS・CLUMP_DEF・DEG・EDGE_BAND・EYE_L・EYE_R・FACE・FIT_Z・HAIR_SHELL・HAT_SWAY・HX・JS_V・LAYERS・NECK_COMPLETE・NONE・PHYS_BY_LAYER・PIV・R0・SHELL・SKIN・ST・SWAY・TAU・TILT_Y0・USER・bangsGroup・body・bodyT・brows・byName・clamp・clumpPart・clumpPose・cur・diffW・eyeTune・eyes・hairPart・hairPose・headPose・lerp・makeGroup・model・one・physPart・pitchY・pose・q・sstep・surfMap・swayByLayer・tmp）、そのときの値（getter）: F・mouse
+// env: avatar.js の値と関数（CLUMPS・CLUMP_DEF・DEG・EDGE_BAND・EYE_L・EYE_R・FACE・FIT_Z・HAIR_SHELL・HAT_SWAY・HX・JS_V・LAYERS・NECK_COMPLETE・NONE・PHYS_BY_LAYER・PIV・R0・SHELL・SKIN・ST・SWAY・TAU・TILT_Y0・USER・bangsGroup・body・bodyT・brows・byName・clamp・clumpPart・clumpPose・crownZ・cur・diffW・eyeTune・eyes・hairPart・hairPose・headDome・headPose・lerp・makeGroup・model・one・physPart・pitchY・pose・q・sstep・surfMap・swayByLayer・tmp）、そのときの値（getter）: F・mouse
 export async function setupParts(env) {
-  const { CLUMPS, CLUMP_DEF, DEG, EDGE_BAND, EYE_L, EYE_R, FACE, FIT_Z, HAIR_SHELL, HAT_SWAY, HX, JS_V, LAYERS, NECK_COMPLETE, NONE, PHYS_BY_LAYER, PIV, R0, SHELL, SKIN, ST, SWAY, TAU, TILT_Y0, USER, bangsGroup, body, bodyT, brows, byName, clamp, clumpPart, clumpPose, cur, diffW, eyeTune, eyes, hairPart, hairPose, headPose, lerp, makeGroup, model, one, physPart, pitchY, pose, q, sstep, surfMap, swayByLayer, tmp } = env;
+  const { CLUMPS, CLUMP_DEF, DEG, EDGE_BAND, EYE_L, EYE_R, FACE, FIT_Z, HAIR_SHELL, HAT_SWAY, HX, JS_V, LAYERS, NECK_COMPLETE, NONE, PHYS_BY_LAYER, PIV, R0, SHELL, SKIN, ST, SWAY, TAU, TILT_Y0, USER, bangsGroup, body, bodyT, brows, byName, clamp, clumpPart, clumpPose, crownZ, cur, diffW, eyeTune, eyes, hairPart, hairPose, headDome, headPose, lerp, makeGroup, model, one, physPart, pitchY, pose, q, sstep, surfMap, swayByLayer, tmp } = env;
   function eyePart(L, key) {
     const e = eyes[key], sel = key === 'R' ? EYE_R : EYE_L, n = L.name;
     const isIris = /瞳ベース|瞳孔|^ハイライト|ハート|しいたけ|ぐるぐる|闇/.test(n);
@@ -120,6 +120,8 @@ export async function setupParts(env) {
   // 1 つの基準点で動かしていて、左右のピンが髪とずれた。ヘッドホンは顔の面に点ごとに沿わせていて、形がゆがんだ
   //   spec = { anchor: [x, y]（モデルの座標）, follow: 房の名前（その房が揺れると、一緒に動く。組み立ての道具が、付いている点を覆う房を選ぶ）,
   //            surf: 'hair'（頭の髪の面。既定）| 'skin'（顔の面）| 'ear'（耳）| 'side'（頭の横から外へ出た物）, z, zx（'side' だけ） }
+  //   'crown': 'side' と同じ。上下を向いたときだけ、頭のてっぺんのふちと一緒に動く（model.headRound のモデルの、頭の上の耳。headRound が無ければ 'side' と同じ）
+  //   'dome': 後頭部の丸み（headRound の dome）。奥行き z の点として、上下にも、そのまま回す（下を向くと、上へ出る）
   //   'side': 奥行き z（顔の半幅の割合）の点として回し、横を向くと、向いた側へは細く、反対側へは広く見せる（zx。makeGroup と同じ）
   //   stand: true（上へ伸びる毛 sprout は、書かなければ true。ほかは false = 前と同じ）: 面から立っている物。位置は、付いている点と同じに動かし、
   //          向きは、頭のかしげだけを写す（面の縮みは写さない）。面に寝ている物（ヘアピン）は、面と一緒に縮むが、面から立つ毛は、縮まない。
@@ -134,7 +136,7 @@ export async function setupParts(env) {
       if (spec.follow && CLUMP_DEF[spec.follow]) Fd = CLUMP_DEF[spec.follow];
       else if (spec.surf === 'skin') Fd = (x, y, o) => { surfMap(SKIN, x, y, o); headPose(o); };
       else if (spec.surf === 'ear') Fd = earDeform;
-      else if (spec.surf === 'side') { g = makeGroup(ax, ay, (typeof spec.z === 'number' ? spec.z : 0.3) * R0, typeof spec.zx === 'number' ? spec.zx : 1, 0); Fd = (x, y, o) => g.apply(x, y, o); }
+      else if (spec.surf === 'side' || spec.surf === 'crown' || spec.surf === 'dome') { g = makeGroup(ax, ay, (typeof spec.z === 'number' ? spec.z : 0.3) * R0, typeof spec.zx === 'number' ? spec.zx : 1, 0, spec.surf === 'dome' ? { pitchZ: () => spec.z * R0 } : spec.surf === 'crown' && crownZ ? { pitchZ: () => crownZ(ay) } : undefined); Fd = (x, y, o) => g.apply(x, y, o); }
       else if (CLUMPS) Fd = (x, y, o) => { surfMap(SHELL.clumpFront, x, y, o); clumpPose(x, y, o); };
       else Fd = (x, y, o) => { surfMap(SHELL.bangs, x, y, o); hairPose(x, y, o); };
     };
@@ -207,6 +209,9 @@ export async function setupParts(env) {
       return { cell: 40, deform: (x, y, out) => f.apply(x, y, out) };
     }
     if (CLUMPS && CLUMPS[n]) return clumpPart(L, CLUMPS[n]);
+    if (headDome && n === headDome.dome) { const f = makeFrame({ surf: 'dome', z: headDome.z, anchor: [HX, headDome.cy], stand: true }); return { cell: 80, deform: (x, y, out) => f.apply(x, y, out) }; }
+    // てっぺんの線: もとの髪（cap）から分けた物なので、もとの髪と同じ場所・同じ揺れで動かす
+    if (headDome && n === headDome.line) { const C = byName[headDome.cap] || L; return Object.assign(hairPart(C, bangsGroup(C.name), CLUMPS ? SHELL.clumpFront : SHELL.bangs, C.y, C.h), { alpha: headDome.lineA }); }
     if (path === '結び髪') {
       const grp = n === '下髪' ? 'tail' : n === 'アホ毛' ? 'ahoge' : null;
       return hairPart(L, grp, HAIR_SHELL[n], L.y + (n === 'アホ毛' ? L.h : 0), n === 'アホ毛' ? -L.h : L.h);

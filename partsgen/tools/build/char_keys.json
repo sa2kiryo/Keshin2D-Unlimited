@@ -15,7 +15,7 @@
   "eye_frame", "eye_line_smin", "eye_marks", "eye_open_simple", "eye_shift", "eyec_ref_scale", "eyec_ref_shift",
   "eyeL", "eyeLineClip", "eyeR", "eyeTune", "feature_grow", "creation", "format", "full_head_y", "full_pad",
   "hair", "hair_base_clip_gaps", "hair_base_grow", "hair_clump_tune", "hair_locks",
-  "hair_base_trim", "hair_rigid", "hair_soft_edge", "hairWrap", "hat", "hat_shift", "hatDome", "motionScale",
+  "hair_base_trim", "hair_rigid", "hair_soft_edge", "hairWrap", "hat", "hat_shift", "hatDome", "headRound", "motionScale",
   "head_dark_fix", "head_fit_jaw", "head_fit_pad", "head_scalp", "head_tone", "head_tone_gain",
   "headSpring", "hipLean", "hipStatic", "hl_follow", "iris_circle", "iris_dark_hue",
   "iris_dy", "iris_fit_lid", "iris_hl_split", "iris_hue", "iris_mirror", "iris_rim_hue",

@@ -289,8 +289,9 @@ if KEY_MOUTH and KEY_MOUTH_IMG:
 # motionScale: 揺れの大きさの倍率 {"sway": 髪と飾り, "body": 体の動き, "bangs"・"side": 前髪・横髪だけ（書かなければ sway と同じ）}（エンジンが、使う人の好みに掛ける。書かなければ 1 = 前と同じ）
 # style: 表情のスタイル（"cool" など。書いたときだけ model.json に入る。エンジンは、おまかせのデモの台本を選ぶのに使う）
 # hairWrap: 後ろの房を、形を保ったまま、頭のまわりを回る塊として動かす強さ（0〜1。エンジンの HAIR_WRAP。頭の横に大きく張り出した房があるキャラ）
+# headRound: 前の髪と頭のてっぺんを、球に近い 1 つの面として動かす（true か、値を書いた {}。エンジンの js/rig.js の HR。下を向くと後頭部が見え、上を向くと分け目がふちへ寄る。dome・line・cap は、layer_ops の head_dome で作った後頭部の丸みの名前。書かなければ前と同じ）
 # bodyTurn3d・legCurve・hipLean・hipStatic・mouseRoll・headSpring・bodyY・legIK: 体のひねり・脚の重心・首のかしげ・頭の追いかけ方（エンジンの同じ名前の項目。書かなければ前と同じ）
-for k_ in ("browAmp", "browTint", "browTune", "lashOver", "lidShadow", "expr", "exprHide", "pinAttach", "mouthKeySharp", "keyMouthShapes", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome",
+for k_ in ("browAmp", "browTint", "browTune", "lashOver", "lidShadow", "expr", "exprHide", "pinAttach", "mouthKeySharp", "keyMouthShapes", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome", "headRound",
            "bodyTurn3d", "legCurve", "hipLean", "hipStatic", "mouseRoll", "headSpring", "bodyY", "legIK", "keyEyeUnderFade", "keyMouthSmile", "camMouth", "exprAlt", "format", "keyEyeCreaseFollow", "keyEyeCreaseSmooth", "puruCamSync", "style", "motionScale"):
     if CHAR.get(k_) is not None:
         MODEL[k_] = CHAR[k_]                        # 眉の動きの大きさ、キャラごとの表情の足し・上書き。pinAttach: 髪飾りの動き（"skin" = 頭の面に沿う）

@@ -5,12 +5,19 @@
 
 # ---------- レイヤーの上の部分を消す（char.json の layer_ops の {"op": "layer_cut_top", ...}、前の書き方では layer_cut_top。書かなければ、しない = 前と同じ）
 #   [{"layer": "輪郭ベース", "y": 3 倍の絵の y, "feather": 画素}]: その高さより上を透明にする（境目は feather でぼかす）。
-#   いつも髪に隠れている頭のてっぺんの肌の輪郭線が、下を向いたとき、頭頂の髪の上から、赤い線になってのぞいた（usagi）
+#   いつも髪に隠れている頭のてっぺんの肌の輪郭線が、下を向いたとき、頭頂の髪の上から、赤い線になってのぞいた（usagi）。
+#   髪の房にも使える: 上の端が急に始まる後ろ髪は、横髪の間に、薄い横線になって見えた（usagi_agy の肩下おろし髪。feather を長くする）
 def op_layer_cut_top(ct_, k_):
     names_ = [n_ for n_, *_ in spec]
     if ct_["layer"] not in names_ or spec[names_.index(ct_["layer"])][2] is None:
         print("layer_cut_top: %s はありません" % ct_["layer"]); return
     j_ = names_.index(ct_["layer"])
+    if isinstance(spec[j_][2], Sparse):                              # 髪の房（切り出した絵で持っている）
+        s0_ = spec[j_][2]; s1_ = Sparse.__new__(Sparse)
+        s1_.rgb, s1_.x, s1_.y = s0_.rgb, s0_.x, s0_.y
+        s1_.a = s0_.a * np.clip((s0_.y + np.arange(s0_.a.shape[0], dtype=np.float32) - float(ct_["y"])) / max(1.0, float(ct_.get("feather", 20))), 0, 1)[:, None]
+        spec[j_] = spec[j_][:2] + (s1_,) + spec[j_][3:]
+        print("layer_cut_top: %s の y %d より上を消した" % (ct_["layer"], ct_["y"])); return
     cr_, ca_ = spec[j_][2]
     ramp_ = np.clip((np.arange(ca_.shape[0], dtype=np.float32) - float(ct_["y"])) / max(1.0, float(ct_.get("feather", 20))), 0, 1)[:, None]
     spec[j_] = spec[j_][:2] + ((cr_, ca_ * ramp_),) + spec[j_][3:]

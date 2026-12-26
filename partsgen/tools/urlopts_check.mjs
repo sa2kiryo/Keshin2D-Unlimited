@@ -18,7 +18,7 @@ const files = [];
 const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.js')) files.push(p); } };
 walk(path.join(ROOT, 'js'));
 const used = new Map();
-let hdPrefix = false;
+let hdPrefix = false, hrPrefix = false;
 for (const f of files) {
   if (path.basename(f) === 'urlopts.js') continue;
   const s = fs.readFileSync(f, 'utf8');
@@ -27,11 +27,12 @@ for (const f of files) {
     used.get(m[1]).add(path.relative(ROOT, f).replace(/\\/g, '/'));
   }
   if (/q\.(?:has|get)\('hd_' \+ k\)/.test(s)) hdPrefix = true;   // 帽子の丸みの hd_<名前>（rig.js）
+  if (/q\.num\('hr_' \+ k\)/.test(s)) hrPrefix = true;   // 頭の丸みの hr_<名前>（rig.js）
 }
 const table = new Set(Object.keys(URL_OPTS));
 const miss = [...used.keys()].filter((k) => !table.has(k));
 ok(miss.length === 0, '読んでいる名前が、全部、表にある' + (miss.length ? '（無い: ' + miss.map((k) => k + ' ← ' + [...used.get(k)].join('・')).join(' / ') + '）' : '（' + used.size + ' 個）'));
-const stale = [...table].filter((k) => !used.has(k) && !(hdPrefix && k.startsWith('hd_')));
+const stale = [...table].filter((k) => !used.has(k) && !(hdPrefix && k.startsWith('hd_')) && !(hrPrefix && k.startsWith('hr_')));
 ok(stale.length === 0, '表の名前が、全部、読まれている' + (stale.length ? '（読まれていない: ' + stale.join('・') + '）' : ''));
 const presetKeys = new Set([...PARAMS, ...TUNE, ...EYE_TUNE].map((p) => p.key));
 // 分かっている重なり（前から。動きは変えていない）: sway= は、髪の揺れを決まった量で止める（sway.js）と同時に、
