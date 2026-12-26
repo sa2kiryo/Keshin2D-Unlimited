@@ -80,7 +80,7 @@ The window that opened (the black console) is a small local server. To stop it, 
 
 **shiro (しろ)** pairs white hair and upright ears with a long side ponytail. See `models/shiro/` and `partsgen/chars/shiro/`.
 
-**usagi_agy (うさぎv2)** is a second model built from the same illustration as usagi. Switch between them in the panel. See `models/usagi_agy/` and `partsgen/chars/usagi_agy/`. Both versions share `partsgen/chars/usagi/src.png`. The reference video for its head motion (one full head circle, 9 seconds) is `partsgen/chars/usagi_agy/ref/head_circle_reference.mp4`.
+**usagi_agy (うさぎv2)** is a second model built from the same illustration as usagi. Switch between them in the panel. See `models/usagi_agy/` and `partsgen/chars/usagi_agy/`. Both versions share `partsgen/chars/usagi/src.png`. The reference video for its head motion (one full head circle, 9 seconds) is `partsgen/chars/usagi_agy/ref/head_circle_reference.mp4`; usagi's head motion follows it too.
 
 **usagi (うさぎ)** — a full-body model. The bunny ears, the skirt and white petticoat, the arms (shoulders and elbows) and the chest and sleeve ribbons swing, and the body bounces softly. The bunnies on the hair clips look around and blink now and then.
 

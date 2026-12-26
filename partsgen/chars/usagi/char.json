@@ -78,10 +78,16 @@
   "cy": 830,
   "zoom": 0.85
  },
+ "headRound": {
+  "dome": "後頭部の丸み",
+  "line": "てっぺんの線",
+  "cap": "頭頂ベース",
+  "front": 0.85
+ },
  "tune": {
-  "yawMax": 20,
-  "upMax": 16,
-  "downMax": 28,
+  "yawMax": 23,
+  "upMax": 20.5,
+  "downMax": 22,
   "rollMax": 25,
   "depth": 0.85,
   "sway": 1.8,
@@ -803,6 +809,12 @@
     "id": "earL",
     "label": "うさぎの耳（画面左）",
     "preset": "lop_ear",
+    "frame": {
+     "surf": "crown",
+     "z": -0.1,
+     "zx": 0.62,
+     "stand": false
+    },
     "layers": [
      "うさ耳左"
     ],
@@ -848,6 +860,12 @@
     "id": "earR",
     "label": "うさぎの耳（画面右）",
     "preset": "lop_ear",
+    "frame": {
+     "surf": "crown",
+     "z": -0.1,
+     "zx": 0.62,
+     "stand": false
+    },
     "layers": [
      "うさ耳右"
     ],
@@ -2445,6 +2463,54 @@
    "layer": "輪郭ベース",
    "y": 800,
    "feather": 30
+  },
+  {
+   "op": "layer_inpaint",
+   "layer": "頭頂ベース",
+   "poly": [[1035, 815], [1140, 625], [1275, 625], [1275, 700], [1200, 880], [1165, 1010], [985, 1010], [1000, 900]],
+   "use_lum_min": 195,
+   "iters": 2500
+  },
+  {
+   "op": "layer_inpaint",
+   "layer": "頭頂ベース",
+   "poly": [[2035, 815], [1930, 625], [1795, 625], [1795, 700], [1870, 880], [1905, 1010], [2085, 1010], [2070, 900]],
+   "use_lum_min": 195,
+   "iters": 2500
+  },
+  {
+   "op": "layer_cut_top",
+   "layer": "頬横の房左",
+   "y": 640,
+   "feather": 150
+  },
+  {
+   "op": "layer_cut_top",
+   "layer": "頬横の房右",
+   "y": 640,
+   "feather": 150
+  },
+  {
+   "op": "head_dome",
+   "from": "頭頂ベース",
+   "name": "後頭部の丸み",
+   "line": "てっぺんの線",
+   "line_area": [[1486, 455], [1590, 455], [1590, 480], [1548, 515], [1528, 515], [1486, 480]],
+   "gap": ["うさ耳左", "うさ耳右"],
+   "under": "ハーフツイン左",
+   "fade": [-0.35, -0.06]
+  },
+  {
+   "op": "layer_cut_top",
+   "layer": "肩下おろし髪左",
+   "y": 1396,
+   "feather": 110
+  },
+  {
+   "op": "layer_cut_top",
+   "layer": "肩下おろし髪右",
+   "y": 1396,
+   "feather": 110
   }
  ],
  "pin_frames": {

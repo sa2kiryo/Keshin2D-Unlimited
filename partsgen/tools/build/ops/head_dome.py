@@ -11,6 +11,8 @@
 #      正面では、from の後ろに、全部隠れる。下の端は、髪飾りの高さから下へ、だんだん透明にする
 #   2. line: from のてっぺんの線のうち、gap の 2 枚（頭の上の耳）の間だけを、別のレイヤーに分ける。下を向いたとき、この線を消すと、
 #      前髪と後頭部が、ひとつながりの髪に見える（残すと、前髪が、かぶり物のふちに見えた）。gap は、耳の無いキャラでは [左の x, 右の x]（3 倍の絵の画素）
+#   line_area: [[x, y], ...]（3 倍の絵の多角形。書かなければ、無し）… この中の、つむじの影などの描き込みも、line へ移す（from の側は、まわりの髪の色で埋める）。
+#      線のすぐ下の描き込みを from に残すと、下を向いて線が消えたあと、髪の中ほどに、それだけが浮いて見えた（usagi の、つむじの V 字の影）
 #   数の指定（書かなければ、下の値）: inset 2（外形より内側へ入れる画素）・drop 0.055（丸を下げる量。丸みの高さの割合。
 #   下げないと、横を向いたとき、前髪の丸と後頭部の丸が同じ高さに並び、てっぺんが 2 つのこぶに見えた）・taper 110（線が消えていく長さ）・fade [0.05, 0.5]（下の端を透明にする範囲。いちばん広い所から下へ、丸みの高さの割合）
 def op_head_dome(hd_, k_):
@@ -104,16 +106,31 @@ def op_head_dome(hd_, k_):
             mc_ = np.clip(1.5 * m_ - 0.5, 0, 1); mc_ = mc_ * mc_ * (3 - 2 * mc_)            # 線の下の塗りを直す強さ（線を分けた所の内側だけ）
             band_ = np.clip((DEEP_ + 6 - dep2_) / 10.0, 0, 1)                                 # 線と、明るいふちの深さ
             la_ = a_ * np.clip(3 * m_, 0, 1) * band_
+            rc_ = r_
+            if hd_.get("line_area"):
+                m8_ = np.zeros((H_, W_), np.uint8)
+                cv2.fillPoly(m8_, [np.round(np.array(hd_["line_area"], np.float32) - np.float32([wx_, wy_])).astype(np.int32)], 255)
+                la_ = np.maximum(la_, a_ * cv2.GaussianBlur(cv2.dilate(m8_, ell(9)).astype(np.float32) / 255, (0, 0), 3))
+                # 埋める色: 範囲の外の、線とふちより内側の髪の色（まわりの平均を、くり返し入れる）
+                fill_ = (m8_ > 0) & op_; ok_ = op_ & (dep2_ > DEEP_ - 4) & ~fill_
+                q_ = np.where(fill_); y0_, y1_, x0_, x1_ = max(q_[0].min() - 4, 0), q_[0].max() + 5, max(q_[1].min() - 4, 0), q_[1].max() + 5
+                f8_ = fill_[y0_:y1_, x0_:x1_]; w8_ = (f8_ | ok_[y0_:y1_, x0_:x1_]).astype(np.float32); s8_ = r_[y0_:y1_, x0_:x1_].copy()
+                s8_[f8_] = np.median(s8_[ok_[y0_:y1_, x0_:x1_]], 0)
+                for _ in range(800):
+                    de_ = sum(np.roll(w8_, d, a) for d, a in ((1, 0), (-1, 0), (1, 1), (-1, 1)))
+                    nu_ = sum(np.roll(s8_ * w8_[..., None], d, a) for d, a in ((1, 0), (-1, 0), (1, 1), (-1, 1)))
+                    g8_ = f8_ & (de_ > 0); s8_[g8_] = nu_[g8_] / de_[g8_][:, None]
+                rc_ = r_.copy(); rc_[y0_:y1_, x0_:x1_] = s8_
             # 線の下の塗り: 列ごとに、線とふちのすぐ内側の色を、上へ延ばす
             fc_ = np.zeros((W_, 3), np.float32); fw_ = np.zeros(W_, np.float32)
             for x_ in range(int(gap_[0]), int(gap_[1]) + 1):
                 c0_ = np.where(op_[:, x_])[0]
                 if len(c0_):
-                    y0_ = c0_[0] + DEEP_ - 4; fc_[x_] = r_[y0_:y0_ + 6, x_].mean(0); fw_[x_] = 1
+                    y0_ = c0_[0] + DEEP_ - 4; fc_[x_] = rc_[y0_:y0_ + 6, x_].mean(0); fw_[x_] = 1
             kn_ = cv2.getGaussianKernel(81, 18).ravel()
             fc_ = np.stack([np.convolve(fc_[:, c] * fw_, kn_, "same") for c in range(3)], 1) / np.maximum(np.convolve(fw_, kn_, "same"), 1e-3)[:, None]
             k3_ = (mc_ * np.clip((DEEP_ - dep2_) / 8.0, 0, 1))[..., None]
-            cr_ = r_ * (1 - k3_) + fc_[None] * k3_
+            cr_ = rc_ * (1 - k3_) + fc_[None] * k3_
             ca_ = a_ * (1 - mc_) + mc_ * np.minimum(a_, np.clip((dep2_ - 7) / 6.0, 0, 1))    # 塗りの上の端は、線の内側のふちで終わらせる（奥に描いた線が、もとの太さで見える）
             spec[i_] = it_[:2] + (sparse_(cr_, ca_),) + it_[3:]
             spec.insert(i_ + 1, (hd_["line"],) + it_[1:2] + (sparse_(r_, la_),) + it_[3:])

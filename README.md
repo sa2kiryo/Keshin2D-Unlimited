@@ -79,7 +79,7 @@ Keshin2D Unlimited は、ろてじんさんの [Keshin2D](https://github.com/rot
 
 **しろ（`shiro`）** — 白髪に立ち耳、横で結んだ長い髪が特徴のクール系モデルです。モデルは `models/shiro/`、設定と指示文は `partsgen/chars/shiro/` にあります。
 
-**うさぎv2（`usagi_agy`）** — うさぎと同じ絵から作った別版です。パネルで初代と切り替えられます。モデルは `models/usagi_agy/`、設定と指示文は `partsgen/chars/usagi_agy/` にあり、元の絵は `partsgen/chars/usagi/src.png` を共用します。頭の動きのお手本にした動画（頭を 1 周まわした 9 秒）は `partsgen/chars/usagi_agy/ref/head_circle_reference.mp4` です。
+**うさぎv2（`usagi_agy`）** — うさぎと同じ絵から作った別版です。パネルで初代と切り替えられます。モデルは `models/usagi_agy/`、設定と指示文は `partsgen/chars/usagi_agy/` にあり、元の絵は `partsgen/chars/usagi/src.png` を共用します。頭の動きのお手本にした動画（頭を 1 周まわした 9 秒）は `partsgen/chars/usagi_agy/ref/head_circle_reference.mp4` で、初代の頭の動きも、これに合わせています。
 
 **うさぎ（`usagi`）** — 全身のモデル。うさ耳・スカートと白いペチコート・腕（肩と肘）・胸と袖のリボンが揺れ、体が上下にふわっと弾みます。髪飾りのうさぎは、ときどき、きょろきょろ・まばたきをします。
 
