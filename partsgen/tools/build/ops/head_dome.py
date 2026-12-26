@@ -14,9 +14,93 @@
 #   line_area: [[x, y], ...]（3 倍の絵の多角形。書かなければ、無し）… この中の、つむじの影などの描き込みも、line へ移す（from の側は、まわりの髪の色で埋める）。
 #      線のすぐ下の描き込みを from に残すと、下を向いて線が消えたあと、髪の中ほどに、それだけが浮いて見えた（usagi の、つむじの V 字の影）
 #   name を書かなければ、1 は作らず、2 の線を分けるだけにする（後頭部まで描いた後ろ髪が、もうあるキャラ。その後ろ髪を、headRound の dome と domeMix で動かす。akuma）
+#   auto: true … 書かなかった項目（from・name・line・under・gap・fade）を、絵から決める（head_dome_auto_）。char.json の "headRound": {"auto": true}（ひな形）は、
+#      head_dome を layer_ops に書かなくても、これを行う（s85_layer_ops_post.py）。一部だけ変えたいときは {"op": "head_dome", "auto": true, "drop": 0.08} と書く
 #   数の指定（書かなければ、下の値）: inset 2（外形より内側へ入れる画素）・drop 0.055（丸を下げる量。丸みの高さの割合。
 #   下げないと、横を向いたとき、前髪の丸と後頭部の丸が同じ高さに並び、てっぺんが 2 つのこぶに見えた）・taper 110（線が消えていく長さ）・fade [0.05, 0.5]（下の端を透明にする範囲。いちばん広い所から下へ、丸みの高さの割合）
+HEAD_DOME_ = {}      # head_dome で決まった、headRound の dome・line・cap の名前（headRound の auto が、書き出しで使う。s99_model.py）
+HEAD_LINE_COLOR = 120.0    # auto: てっぺんの線の下の髪の色の差（RGB の距離）が、これより小さければ、線を分ける（usagi 1・shiro 30・usagi_agy 58・akuma 68、黒と金の kuro 247）
+HEAD_BACK_COVER = 0.9      # auto: 後ろ髪の土台が、頭の外形（いちばん広い所から上）を、この割合より多く覆っていれば、頭の丸みまで描いてあると見なす（usagi 0.62・usagi_agy 0.53、akuma・kuro・shiro 1.0）
+
+
+def head_side_layers_():
+    """頭の上・横から出ている物（耳・ツノ・帽子）のレイヤーの名前: 揺れ物の板（frame）の surf が side・crown の物と、extras.pins の surf が dome の物"""
+    pre_ = json.load(open(os.path.join(STAGE_DIR, "physics_presets.json"), encoding="utf-8"))
+    out_ = []
+    for p_ in EXTRAS.get("physics") or []:
+        fr_ = p_.get("frame") or (pre_.get(p_.get("preset")) or {}).get("frame") or {}
+        if fr_.get("surf") in ("side", "crown"):
+            out_ += p_.get("layers") or []
+    return out_ + [n_ for n_, v_ in (EXTRAS.get("pins") or {}).items() if isinstance(v_, dict) and v_.get("surf") == "dome"]
+
+
+def head_dome_auto_(hd_):
+    """auto: true の head_dome で、書かなかった項目を決める。
+    name・under: 後ろ髪の土台（後頭部）が、頭の丸みまで描いてあれば、丸は作らない（その層を、丸みとして動かす）。描いてなければ、土台のすぐ上に作る
+    fade_y: 丸の下の端を透明にする範囲。頭のてっぺんから、顔の半幅の 1.0〜1.43 倍（usagi の手で決めた値が 1.01〜1.43・usagi_agy が 1.10〜1.55。
+      いちばん広い所からの割合の fade は、広い所が低い髪型で、丸の下の端が、髪飾りより下の髪の間に、短い線になって出た）
+    gap: 頭の上の耳・ツノ（head_side_layers_）の間。無い側は、まん中から、頭の半幅の 0.62 倍
+    line: てっぺんの髪の色が、gap の中で大きく変わる髪（黒と金の kuro）では、分けない（null）。線を消すと、下の塗りの色の境目がにじみ、
+      後頭部の絵の色の境目とも合わないので、てっぺんに、ぼけた黒い跡が出た。もとの線を残すと、きれいだった"""
+    names_ = [n_ for n_, *_ in spec]
+    out_ = dict(hd_)
+    out_.setdefault("from", "頭頂ベース")
+    if out_["from"] not in names_ or spec[names_.index(out_["from"])][2] is None:
+        return out_
+    full_ = lambda n_: (lambda v_: v_.full_alpha() if isinstance(v_, Sparse) else v_[1])(spec[names_.index(n_)][2])
+    cap_ = full_(out_["from"]) > 0.5
+    rows_ = np.where(cap_.any(1))[0]
+    lo_ = np.array([np.argmax(cap_[y]) for y in rows_]); hi_ = np.array([cap_.shape[1] - 1 - np.argmax(cap_[y, ::-1]) for y in rows_])
+    n_ = int(np.argmax(hi_ - lo_)) + 1
+    cx_, hw_ = float(np.median((lo_ + hi_)[n_ // 4:n_]) / 2), float(hi_[n_ - 1] - lo_[n_ - 1]) / 2
+    if "name" not in out_:
+        back_ = "後頭部" if "後頭部" in names_ and spec[names_.index("後頭部")][2] is not None else None
+        up_ = cap_.copy(); up_[rows_[n_ - 1]:] = False
+        cover_ = float((full_(back_)[up_] > 0.5).mean()) if back_ and up_.any() else 0.0
+        if cover_ > HEAD_BACK_COVER:
+            HEAD_DOME_["back"] = back_
+            print("head_dome（auto）: %s が、頭の丸みまで描いてある（外形の %.0f%%）。丸は作らず、これを丸みとして動かす" % (back_, 100 * cover_))
+        else:
+            out_["name"] = "後頭部の丸み"
+            if "under" not in out_:
+                j_ = names_.index(back_) + 1 if back_ else 0
+                out_["under"] = names_[j_] if j_ < len(names_) else names_[0]
+    if "name" in out_ and "fade" not in out_ and "fade_y" not in out_ and "輪郭ベース" in names_:
+        fa_ = full_("輪郭ベース") > 0.5
+        fw_ = (fa_.shape[1] - min(int(np.argmax(r) + np.argmax(r[::-1])) for r in fa_ if r.any())) / 2.0      # 顔のいちばん広い行の、半幅
+        out_["fade_y"] = [int(round(rows_[0] + v * fw_)) for v in (1.0, 1.43)]
+    if "gap" not in out_:
+        near_ = cv2.dilate(cap_.astype(np.uint8), ell(17)) > 0
+        near_ &= ~np.maximum.accumulate(cap_, axis=0)                                # 外形より上だけ（土台の下側の、前髪の裏で消してあるふちは、外形ではない）
+        near_[rows_[n_ - 1]:] = False
+        l_, r_ = [], []
+        for s_ in head_side_layers_():
+            if s_ not in names_ or spec[names_.index(s_)][2] is None:
+                continue
+            xs_ = np.where((near_ & (full_(s_) > 0.5)).any(0))[0]           # 外形のすぐ外で、耳・ツノのある所
+            if len(xs_):
+                (l_ if xs_.mean() < cx_ else r_).append(int(xs_.max() if xs_.mean() < cx_ else xs_.min()))
+        out_["gap"] = [max(l_) if l_ else int(cx_ - 0.62 * hw_), min(r_) if r_ else int(cx_ + 0.62 * hw_)]
+    if "line" not in out_:                                                           # 線を分けるか: 線の下の髪の色が、その範囲で大きく変わらないときだけ
+        v_ = spec[names_.index(out_["from"])][2]
+        rgb_, x0_, y0_ = (v_.rgb, v_.x, v_.y) if isinstance(v_, Sparse) else (v_[0], 0, 0)
+        cols_ = []
+        for x in range(*(int(g) for g in out_["gap"]) if all(not isinstance(g, str) for g in out_["gap"]) else (int(cx_ - 0.5 * hw_), int(cx_ + 0.5 * hw_))):
+            c_ = np.where(cap_[:, x])[0] if 0 <= x < cap_.shape[1] else []
+            if len(c_):
+                cols_.append(rgb_[c_[0] + 20 - y0_:c_[0] + 26 - y0_, x - x0_].mean(0))
+        md_ = np.array([np.median(c, 0) for c in np.array_split(np.array(cols_), 4)]) if len(cols_) > 40 else np.zeros((1, 3))      # 4 つの区間の中央値どうし（つむじの影などの、細い描き込みは数えない）
+        dif_ = float(np.linalg.norm(md_[:, None] - md_[None], axis=2).max())
+        out_["line"] = "てっぺんの線" if dif_ < HEAD_LINE_COLOR else None
+        print("head_dome（auto）: てっぺんの髪の色の差 %.0f → 線を%s" % (dif_, "分ける" if out_["line"] else "分けない（色の境目が、にじんで見えるため。もとの線のまま）"))
+    out_.pop("auto", None)
+    print("head_dome（auto）で決めた書き方: " + json.dumps(out_, ensure_ascii=False))
+    return out_
+
+
 def op_head_dome(hd_, k_):
+    if hd_.get("auto"):
+        hd_ = head_dome_auto_(hd_)
     names_ = [n_ for n_, *_ in spec]
     src_ = hd_.get("from", "頭頂ベース")
     if src_ not in names_ or spec[names_.index(src_)][2] is None:
@@ -82,6 +166,8 @@ def op_head_dome(hd_, k_):
     t_ = np.clip(dep_, 0, DEEP_ - 1); t0_ = np.floor(t_).astype(int); t1_ = np.minimum(t0_ + 1, DEEP_ - 1); w_ = (t_ - t0_)[..., None]
     dr_ = prof_[t0_] * (1 - w_) + prof_[t1_] * w_
     f0_, f1_ = hd_.get("fade", [0.05, 0.5])
+    if hd_.get("fade_y"):                                            # 3 倍の絵の y で書いた範囲（auto が使う）
+        f0_, f1_ = ((float(v) - wy_ - cy_) / b_ for v in hd_["fade_y"])
     s_ = np.clip((yy_ - (cy_ + f0_ * b_)) / max(1.0, (f1_ - f0_) * b_), 0, 1)
     da_ = np.clip(dep_ + 0.5, 0, 1) * (1 - s_ * s_ * (3 - 2 * s_))
     # てっぺんの線を分ける範囲: 外形の線のうち、両側の耳の間
@@ -136,11 +222,14 @@ def op_head_dome(hd_, k_):
             spec[i_] = it_[:2] + (sparse_(cr_, ca_),) + it_[3:]
             spec.insert(i_ + 1, (hd_["line"],) + it_[1:2] + (sparse_(r_, la_),) + it_[3:])
             line_ = [g + wx_ for g in gap_]
+            HEAD_DOME_["line"] = hd_["line"]
+    HEAD_DOME_["cap"] = src_
     if hd_.get("name"):
         names_ = [n_ for n_, *_ in spec]
         u_ = hd_.get("under")
         j_ = names_.index(u_) if u_ in names_ else 0
         spec.insert(j_, (hd_["name"], "後ろ髪", sparse_(dr_, da_), False))
+        HEAD_DOME_["dome"] = hd_["name"]
         print("head_dome: %s を作った（半幅 %d・高さ %d・外形より %.0f 画素 内側%s）" % (
             hd_["name"], ax_, b_, cut_, "。てっぺんの線は x %d〜%d" % tuple(line_) if line_ else ""))
     else:

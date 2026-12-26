@@ -45,6 +45,7 @@
 - 設定の出発点は `partsgen/chars/_template/`（`"format": 2`）、手本は `partsgen/chars/usagi/`（`char.json`・`prompts/`・元の絵 `src.png`。全身・ふわふわ）と `partsgen/chars/akuma/`（脚を描き足した全身・羽としっぽ・キバ・自動の合わせ `auto_calib`）、クール系（`"style": "cool"`）は `partsgen/chars/kuro/`（ねこ耳・アホ毛の `"preset"`・ふさふさのしっぽ `type: "tail"`）。全身のキャラは `partsgen/workflow/04b_fullbody.md` の「全身」（脚の描き足し・関節で分ける・`legIK`・揺れ物の初期値）。
 - 手順書の中の `kurage02`・`chiwa` などは、もとの Keshin2D と、開発中に作ったキャラの名前（このリポジトリには入っていない）。そこに書いた値と経緯は、例として読む。
 - やること・決めることの残りは `pipeline.py todo <キャラ名>`（一覧は `partsgen/tools/build/todo.json`）。目と口のキーは `pipeline.py key <キャラ名>` で取り、絵柄で足す `keyshape.py` の指定は `char.json` の `key_extract` に書く（作業フォルダの手書きのスクリプトにしない）。案を見比べるときは `pipeline.py try`、区切りごとに `pipeline.py snapshot <キャラ名> <メモ>`。
+- **頭の丸み**: ひな形の `"headRound": {"auto": true}`（頭を丸く立体に動かす。うさぎ・うさぎv2・あくまと同じしくみ）を消さない。後頭部の丸み・てっぺんの線・前髪の奥行きは、書き出しが絵から決める（書いた値が勝つ）。段階 6 で 9 方向の頭の全体を必ず見る（`partsgen/workflow/05_char_json.md` の「頭を丸く立体に動かす」）。`format2_defaults.json` には入れていない（`headRound` を書いていない `kuro`・`shiro` を変えないため）。
 - 準備ができているかは `pipeline.py check`（Antigravity など内蔵画像生成を使う場合は `pipeline.py check --backend external`）で確かめる。道具は Windows でしか確かめていない。
 - 止まる所 2 の前に、`pipeline.py verify <キャラ名> --full` を通し、`_verify/report.txt` の FIX を 0 にして、`_verify/sheets/` の 6 枚を全部見る（06 は、髪を左右に揺らした絵）（`partsgen/WORKFLOW.md` の段階 7）。
 - 人が見て決める所（基準の絵が、そのキャラに見えるか。髪のデザインの案。動かしたときの感触）では、止まって、絵を見せて、選んでもらう。

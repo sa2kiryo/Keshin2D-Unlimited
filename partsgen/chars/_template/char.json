@@ -190,9 +190,9 @@
   "zoom": 0.85
  },
  "tune": {
-  "yawMax": 20,
-  "upMax": 16,
-  "downMax": 28,
+  "yawMax": 23,
+  "upMax": 20.5,
+  "downMax": 22,
   "rollMax": 25,
   "depth": 0.85,
   "sway": 1.8,
@@ -211,6 +211,7 @@
   "headTilt": 1,
   "faceDown": 1
  },
+ "headRound": {"auto": true},
  "params": {
   "mouthForm": -0.1,
   "mouthWidth": 0.91,

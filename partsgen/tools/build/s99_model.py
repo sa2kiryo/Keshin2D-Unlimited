@@ -45,7 +45,65 @@ def phys_preset_(p):
     return out
 
 
-for p_ in [phys_preset_(q_) for q_ in EXTRAS.get("physics", [])]:
+def phys_crown_(q_):
+    """headRound のキャラで、頭の上の耳の初期値（stand_ear・lop_ear）を "preset" で書いた揺れ物: 板の面 surf を、side から crown（頭のてっぺんのふちと一緒に上下する）に替える。
+    frame を自分で書いた揺れ物と、headRound の無いキャラは、そのまま（前と同じ）"""
+    p = phys_preset_(q_)
+    if CHAR.get("headRound") and "preset" in q_ and "frame" not in q_ and (p.get("frame") or {}).get("surf") == "side":
+        p["frame"]["surf"] = "crown"
+        print("揺れ物 %s: 頭の丸み（headRound）に合わせて、耳の板の面を crown にした" % p.get("id"))
+    return p
+
+
+def bang_gap_():
+    """瞳のまん中から、鼻の側の前髪までのすき間（顔の半幅に対する割合。左右の、せまい方）。前髪の房が無ければ None"""
+    cx, r0, gaps = MODEL["curves"]["face"]["cx"], max(MODEL["curves"]["face"]["R"]), []
+    bangs = [alpha_of[n] for n, m in LOCK_META.items() if m.get("g") == "bangs" and n in alpha_of]
+    for k in ("eyeR", "eyeL"):
+        ix, iy = MODEL["curves"][k]["iris"][:2]
+        st, row = (1 if ix < cx else -1), []
+        for y in range(int(iy - 0.112 * r0), int(iy + 0.112 * r0), 4):
+            d = abs(cx - ix)
+            for a_, x0_, y0_ in bangs:
+                if 0 <= int(y - y0_) < a_.shape[0]:
+                    xs = np.where(a_[int(y - y0_)] > 0.5)[0] + x0_
+                    xs = (xs - ix) * st
+                    xs = xs[(xs >= 0) & (xs <= d)]
+                    d = min(d, float(xs.min())) if len(xs) else d
+            row.append(d)
+        gaps.append(float(np.mean(row)) / r0)
+    return min(gaps) if bangs else None
+
+
+def head_round_auto_(hr_):
+    """headRound の "auto": true を、決まった値に直す（書いた値が勝つ）。dome・line・cap は、head_dome（ops/head_dome.py）で決まった名前。
+    domeMix（後ろ髪に頭の丸みまで描いてあるキャラ）は、頭の丸みの、てっぺん（top）といちばん広い所（cy）の高さから決める。
+    top・cy の決め方は js/rig.js の HR と同じ。割合は akuma の手で決めた値（250・1000）から。
+    front（前髪のまん中が、どれだけ手前か）: 瞳と前髪のすき間から決める。せまい髪型で大きいと、横・斜め下を向いたとき、まん中の前髪が、奥の目を隠す。
+    手で決めた 3 体（すき間 0.344 の usagi 0.85・0.360 の akuma 0.92・0.384 の usagi_agy 1.05）を結んだ線。kuro 0.239・shiro 0.306 は、下限の 0.85 で、奥の目が見えた"""
+    out = {k: v for k, v in hr_.items() if k != "auto"}
+    if "dome" not in out:
+        nm = HEAD_DOME_.get("dome") or HEAD_DOME_.get("back")
+        if nm in LAYER_NAMES_:
+            out["dome"] = nm
+    if out.get("dome"):
+        for k in ("line", "cap"):
+            if k not in out and HEAD_DOME_.get(k) in LAYER_NAMES_:
+                out[k] = HEAD_DOME_[k]
+        if "domeMix" not in out and out["dome"] == HEAD_DOME_.get("back"):
+            top = out["top"] if "top" in out else min(l["y"] for l in layers if l["path"] == "頭/前髪" and l["w"] > 8)
+            ch = out["cy"] - top if "cy" in out else 0.82 * out.get("w", 1.22) * max(MODEL["curves"]["face"]["R"])
+            out["domeMix"] = [int(round(top + 0.57 * ch, -1)), int(round(top + 2.37 * ch, -1))]
+    gap = bang_gap_() if "front" not in out else None
+    if gap is not None:
+        out["front"] = round(float(np.clip(0.85 + 5 * (gap - 0.344), 0.85, 1.05)), 2)
+        print("headRound（auto）: 瞳と前髪のすき間は、顔の半幅の %.3f 倍 → front %.2f" % (gap, out["front"]))
+    AUTO_LOG["headRound"] = out
+    print("headRound（auto）: " + json.dumps(out, ensure_ascii=False))
+    return out
+
+
+for p_ in [phys_crown_(q_) for q_ in EXTRAS.get("physics", [])]:
     # "base": true の揺れ物は、追加で描かせたレイヤーでなくても（結んだ髪 後ろ髪1R・1L など、元からあるレイヤーでも）、モデルにあれば渡す。書かなければ前と同じ
     if not all(n_ in EXTRA_NAMES or (p_.get("base") and n_ in LAYER_NAMES_) for n_ in p_["layers"]):
         # 入れない揺れ物を、黙って落とさない
@@ -302,7 +360,7 @@ if KEY_MOUTH and KEY_MOUTH_IMG:
 for k_ in ("browAmp", "browTint", "browTune", "lashOver", "lidShadow", "expr", "exprHide", "pinAttach", "mouthKeySharp", "keyMouthShapes", "noseAxis", "hairWrap", "diffAttach", "eyeLineClip", "hatDome", "headRound",
            "bodyTurn3d", "legCurve", "hipLean", "hipStatic", "mouseRoll", "headSpring", "bodyY", "legIK", "keyEyeUnderFade", "keyMouthSmile", "camMouth", "exprAlt", "format", "keyEyeCreaseFollow", "keyEyeCreaseSmooth", "puruCamSync", "style", "motionScale"):
     if CHAR.get(k_) is not None:
-        MODEL[k_] = CHAR[k_]                        # 眉の動きの大きさ、キャラごとの表情の足し・上書き。pinAttach: 髪飾りの動き（"skin" = 頭の面に沿う）
+        MODEL[k_] = head_round_auto_(CHAR[k_]) if k_ == "headRound" and isinstance(CHAR[k_], dict) and CHAR[k_].get("auto") else CHAR[k_]   # 眉の動きの大きさ、キャラごとの表情の足し・上書き。pinAttach: 髪飾りの動き（"skin" = 頭の面に沿う）
 if CHAR.get("iris_hl_split"):
     MODEL["hlFollow"] = float(CHAR.get("hl_follow", 1.0))   # 瞳の光を、下りてきた上まぶたの下へ押し下げる強さ（エンジン。0〜1）
 if EYE_MARKS is not None and "目の下の印" in LAYER_NAMES_:

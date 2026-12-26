@@ -238,7 +238,7 @@
   {
    "id": "t35",
    "stage": "",
-   "text": "tune の向きの上限（yawMax 30・upMax 16・downMax 28・rollMax 25）と lash・browBounce・faceFit・mouthFit・eyeFit・headTilt・faceDown は、kurage02 で、動かして見ながら決めた値（faceDown は、下を向いたとき、目が輪郭の外へ出ないように、ほほの輪郭を目と一緒に下げる。0 で前の動き）。止まる所 2 で、9 方向ボタンで見てもらい、好みの値に置き換える（崩れにくい控えめな上限は 左右 14・上 5・下 4・かしげ 20）"
+   "text": "tune の向きの上限（yawMax 23・upMax 20.5・downMax 22・rollMax 25）は、headRound（頭を丸く立体に動かす）と組の値（usagi・usagi_agy・akuma で、お手本の動画の頭の角度に合わせた）。headRound を外すなら 20・16・28 に戻す。lash・browBounce・faceFit・mouthFit・eyeFit・headTilt・faceDown は、kurage02 で、動かして見ながら決めた値（faceDown は、下を向いたとき、目が輪郭の外へ出ないように、ほほの輪郭を目と一緒に下げる。0 で前の動き）。止まる所 2 で、9 方向ボタンで見てもらい、好みの値に置き換える（崩れにくい控えめな上限は 左右 14・上 5・下 4・かしげ 20）"
   },
   {
    "id": "t36",
@@ -323,7 +323,7 @@
   {
    "id": "t52",
    "stage": "6b",
-   "text": "段階 6b（ケモ耳 = 頭の上の、動物の耳があるキャラ）: 人の耳は作らない。耳は、左右 1 枚ずつ描かせて（extras.jobs の 42・43。見本は 00_base のその耳のまわり）、extras.layers に {\"name\": \"犬耳左\", \"job\": \"42\", \"after\": \"シャツ\"}、extras.physics に {\"id\": \"earL\", \"label\": \"犬の耳（画面左）\", \"type\": \"sprout\", \"layers\": [\"犬耳左\"], \"pivot\": [付け根], \"frame\": {\"surf\": \"side\", \"z\": 0.1, \"zx\": 0.3, \"stand\": false}, \"gain\": 1.0, \"k\": 100, \"c\": 8, \"squash\": 1.0, \"max\": 0.2, \"grav\": 0.12, \"expr\": {\"困り\": -9, \"びっくり\": 8, …}, \"twitch\": {\"every\": [5, 11], \"kick\": -0.9, \"n\": 2, \"gap\": 0.14}}（画面右の耳は、expr と kick の符号を逆に）。付け根が、もとの絵より短く描かれていたら extras.jobs.<番号>.root（{\"poly\": [[x, y], …], \"cover\": [\"03_front_hair\"]}）で描き足して、pivot を置き直す（WORKFLOW.md の「ケモ耳」）"
+   "text": "段階 6b（ケモ耳 = 頭の上の、動物の耳があるキャラ）: 人の耳は作らない。耳は、左右 1 枚ずつ描かせて（extras.jobs の 42・43。見本は 00_base のその耳のまわり）、extras.layers に {\"name\": \"犬耳左\", \"job\": \"42\", \"after\": \"シャツ\"}、extras.physics に {\"id\": \"earL\", \"label\": \"犬の耳（画面左）\", \"preset\": \"stand_ear\", \"layers\": [\"犬耳左\"], \"pivot\": [付け根], \"expr\": {\"困り\": -9, \"びっくり\": 8, …}, \"twitch\": {\"every\": [5, 11], \"kick\": -0.9, \"n\": 2, \"gap\": 0.14}}（画面右の耳は、expr と kick の符号を逆に。垂れた耳は \"lop_ear\"）。frame は書かない（headRound のキャラでは、書き出しが、頭のてっぺんと一緒に動く面 \"crown\" にする。\"side\" と書くと、上下を向いたとき、付け根が頭からずれる）。付け根が、もとの絵より短く描かれていたら extras.jobs.<番号>.root（{\"poly\": [[x, y], …], \"cover\": [\"03_front_hair\"]}）で描き足して、pivot を置き直す（WORKFLOW.md の「ケモ耳」）"
   },
   {
    "id": "t53",
@@ -339,6 +339,16 @@
      "_verify/report.txt"
     ]
    }
+  },
+  {
+   "id": "t55",
+   "stage": "6",
+   "text": "段階 6（頭の丸み）: headRound: {\"auto\": true}（ひな形に入っている。消さない）で、頭を丸く立体に動かす。後頭部の丸み・てっぺんの線・前髪の奥行きは、書き出しが絵から決める。PY model のあと、model_out.log の「head_dome（auto）」「headRound（auto）」と _check/head_dome.png を見て、正面・上下左右・斜め 4 方向の 9 枚を、頭の全体（zoom=1.55&cx=1500&cy=560）で並べる。見る所: 下と斜め下で、頭が卵の形に伸びず、後ろに丸い後頭部が見えるか・てっぺんが 2 つのこぶや二重の線にならないか・まん中の前髪が奥の目を隠さないか（隠すなら headRound に \"front\": 0.85 を足す。URL の hr_front=0.85 で先に試す）・耳とツノの付け根が頭から離れないか。直し方は workflow/05_char_json.md の「頭を丸く立体に動かす」"
+  },
+  {
+   "id": "t56",
+   "stage": "6b",
+   "text": "段階 6b（頭の上・横から出た物）: 耳は \"preset\"（t52）、髪の間から出るツノは hat_parts で左右を分けて extras.pins に {\"surf\": \"dome\", …}（workflow/04_physics_props.md の「硬い小物」）。どちらも、頭の丸みと一緒に動く。書いたら PY model をやり直す（てっぺんの線を分ける範囲が、耳・ツノの間に決まり直す）。PY verify の head_round・head_rim が WARN なら、出てきた直し方（layer_round_edge・rimL・rimR・capHold）を char.json へ写して、横（yaw=±30）と揺らした絵（sway=±0.12）で、髪のふちが丸くつながるかを見る"
   }
  ]
 }

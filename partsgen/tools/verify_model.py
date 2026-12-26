@@ -7,7 +7,8 @@
   1 止めた絵と数字（Chrome なし・数秒）
       基準画像との照らし合わせ（base_calib.py。作業フォルダに基準画像があるときだけ）・顔の輪郭と目鼻口の左右のずれ・
       輪郭ベースの肌の中の暗いしみ・髪のレイヤーの、まっすぐ切れた端・全身のモデルの体の動き（tune.bodyTurn・legSway）・
-      前髪を揺らしたときの備え（前髪の影が房ごとに分かれているか・前の土台を削ったか。bang_shadow の split・hair_base_trim）
+      前髪を揺らしたときの備え（前髪の影が房ごとに分かれているか・前の土台を削ったか。bang_shadow の split・hair_base_trim）・
+      頭を丸く動かす設定（headRound）の入れ忘れと、頭のふちのへこみ（ref/headrim.py）
   2 15 の姿勢で、目と眉が輪郭からはみ出さないか（probe.mjs を 1 回・ref/eyeedge.py）
       左右 −30・−15・0・15・30 × 上下 25・0・−25。両目の、白目・上まつげ・下まつげ・目尻の線・眉
   3 破綻を見つけるための、拡大のシート 6 枚（regress.py shoot を 1 回。1 コマ 800 画素）
@@ -35,6 +36,7 @@ sys.path.insert(0, HERE)
 from pathlib import Path
 import creation_checks as checks
 import eyeedge
+import headrim
 
 # しきい値（モデルの座標の画素）。usagi・akuma が FIX にならず、kuro（直す前）が FIX・WARN になるように決めた
 CENTER_WARN, CENTER_FIX = 8.0, 12.0          # 顔の輪郭のまん中と、目鼻口のまん中のずれ
@@ -291,6 +293,10 @@ def phase1(o, M, mdir, R, out):
                   'char.json の "bang_shadow": {"split": true}・"hair_base_trim": {"keep": 0.25, "fade": 0.45, "reach": 0.12, "soft": 0.03}（format 2 の初期値。null・false と書いていないか）。シート 06 で見る')
         else:
             R.add(1, "OK", "hair_sway", "前髪を揺らしたときの備え（前髪の影は房ごと%s）" % ("・前の土台を削った" if ch is not None else ""))
+
+    # 1h 頭を丸く立体に動かす設定（headRound）の入れ忘れと、頭のふち（土台と横の髪のつなぎ目）が丸く動くか（ref/headrim.py。Chrome なし）
+    for it in headrim.check(M, mdir, os.path.join(o.work, "model_out.log") if o.work else None):
+        R.add(1, *it)
 
     # 1g パーツ単体: ふちの緑かぶり（クロマキーの抜き残し）・肌と胴と髪の土台の、内側の穴・目のキーの、下まつげと二重の線
     halo, holes = [], []

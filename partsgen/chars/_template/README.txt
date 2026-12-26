@@ -23,8 +23,10 @@ prompts/（このフォルダには無い。chars/<キャラ名>/prompts/ を作
 書き方は Unlimited（"format": 2）。書かない項目は、partsgen/tools/build/format2_defaults.json の初期値（usagi で決めた、全身・ふわふわの動き・顔の仕上げ）になる。
 変えたい所だけ書く（使わない項目は null）。レイヤーの後処理は layer_ops、揺れ物は "preset"（todo.json の t09〜t12。WORKFLOW.md の「Unlimited の書き方」）。
 
-中身は、今の作り方（もとの Keshin2D の kurage02 と同じ。目と口はキーの形、向きの上限は広く）の値:
-  - tune: 向きの上限 30・16・28・25、lash・browBounce・faceFit・mouthFit・eyeFit・headTilt・faceDown が 1
+中身は、今の作り方（目と口はキーの形、頭は丸く立体に動かす、向きの上限は広く）の値:
+  - headRound: {"auto": true}（消さない）: 頭を、球に近い 1 つの丸みとして動かす（usagi・usagi_agy・akuma と同じしくみ）。後頭部の丸みを作るか・てっぺんの線を分ける範囲・
+    前髪の奥行き front などは、書き出しのとき、このキャラの絵から決まる（model_out.log の「head_dome（auto）」「headRound（auto）」と、_check/auto_calib.json）。書いた値が勝つ。段階 6 で必ず見る（todo の t55）
+  - tune: 向きの上限 左右 23・上 20.5・下 22・かしげ 25（headRound と組の値）、lash・browBounce・faceFit・mouthFit・eyeFit・headTilt・faceDown が 1
   - params.browShow、browAmp、lashOver 0、lidShadow
   - extras.jobs の 61〜68（キーの形のシート。範囲 box は kurage02 の値なので、段階 5c で必ず置き直す）
   - hair（重ねる層の方式。akuma の値。back の box・size は段階 2、layers・center_x などは段階 5b で置き直す）

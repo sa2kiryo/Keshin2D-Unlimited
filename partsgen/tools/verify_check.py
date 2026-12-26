@@ -193,6 +193,80 @@ class CreationTests(unittest.TestCase):
                      build=dict(nose=[11, 9, 14, 20]))
         self.assertEqual(len(list(reference_plan.crop_warnings([2, 0, 17, 16], boxes))), 3)
 
+    def head_auto(self, back_top, ears=True):
+        """合成した頭（丸い土台・後頭部・耳）で、build/ops/head_dome.py の auto を動かす"""
+        import cv2
+        import os
+        tools = Path(__file__).resolve().parent
+        yy, xx = np.mgrid[0:400, 0:400].astype(np.float32)
+        layer = lambda m: (np.zeros((400, 400, 3), np.float32), m.astype(np.float32))
+        spec = [("後頭部", "後ろ髪", layer((abs(xx-200) < 130) & (yy > back_top) & (yy < 350)), False),
+                ("長い後ろ髪", "後ろ髪", layer(yy > 300), False),
+                ("耳左", "上半身", layer((abs(xx-110) < 20) & (yy < 140)), False),
+                ("耳右", "上半身", layer((abs(xx-290) < 20) & (yy < 140)), False),
+                ("輪郭ベース", "頭/顔/輪郭", layer((abs(xx-200) < 80) & (yy > 90) & (yy < 300)), False),
+                ("頭頂ベース", "頭/前髪", layer((np.hypot(xx-200, yy-180) < 120) & (yy < 200)), False)]
+        ear = lambda n: {"id": n, "preset": "stand_ear", "layers": [n]}
+        env = dict(np=np, cv2=cv2, os=os, json=json, spec=spec, Sparse=type("Sparse", (), {}), LAYER_OP_FUNCS={},
+                   STAGE_DIR=str(tools / "build"), EXTRAS={"physics": [ear("耳左"), ear("耳右")] if ears else []},
+                   ell=lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+        exec(compile((tools / "build/ops/head_dome.py").read_text(encoding="utf-8"), "head_dome.py", "exec"), env)
+        self.dome_env = env
+        return env["head_dome_auto_"]({"op": "head_dome", "auto": True}), env["HEAD_DOME_"]
+
+    def test_head_dome_auto(self):
+        op, back = self.head_auto(150)                        # 後ろ髪が、頭のてっぺんまで描いてない → 丸を作る
+        self.assertEqual((op["name"], op["under"], back), ("後頭部の丸み", "長い後ろ髪", {}))
+        self.assertTrue(90 <= op["gap"][0] <= 131 and 269 <= op["gap"][1] <= 310, op["gap"])
+        self.assertTrue(120 < op["fade_y"][0] < op["fade_y"][1] < 200, op["fade_y"])
+        op, back = self.head_auto(40, ears=False)             # 頭の丸みまで描いてある → 作らず、その層を使う
+        self.assertNotIn("name", op)
+        self.assertEqual(back, {"back": "後頭部"})
+        self.assertAlmostEqual(op["gap"][0] + op["gap"][1], 400, delta=4)
+
+    def test_head_dome_run(self):
+        """auto の答えのまま、丸と、てっぺんの線を作れるか。左右で色の違う髪（黒と金）では、線を分けないか"""
+        for back_top, right in ((150, 60), (40, 60), (150, 200)):
+            self.head_auto(back_top)
+            env = self.dome_env
+            env.update(check_on_=lambda: False)
+            env["HEAD_DOME_"].clear()
+            cap = next(v for n, _, v, *_ in env["spec"] if n == "頭頂ベース")
+            cap[0][:, :200], cap[0][:, 200:] = 40, right
+            cap[0][:, 160:180] = 230                          # つむじの影のような、細い描き込みは、色の境目に数えない
+            env["op_head_dome"]({"op": "head_dome", "auto": True}, 0)
+            names = [n for n, *_ in env["spec"]]
+            self.assertEqual("後頭部の丸み" in names, back_top == 150)
+            self.assertEqual("てっぺんの線" in names, right == 60)
+            self.assertEqual(env["HEAD_DOME_"].get("line"), "てっぺんの線" if right == 60 else None)
+            self.assertEqual(env["HEAD_DOME_"]["cap"], "頭頂ベース")
+
+    def test_head_rim(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "ref"))
+        import headrim
+        yy, xx = np.mgrid[0:900, 0:1000]
+        half = lambda y: 480 * np.sqrt(np.clip(1 - ((500 - y) / 500.) ** 2, 0, 1))
+        parts = {"頭頂ベース": (np.abs(xx - 500) < half(yy)) & (yy < 400)}
+        model = {"curves": {"face": {"cx": 500, "R": [400]}}, "headRound": {"dome": "後頭部", "domeMix": [1, 2]}, "layers": [{"name": "後頭部", "path": "後ろ髪"}]}
+        model["layers"] += [{"name": n, "path": "頭/前髪", "src": n + ".png", "x": 0, "y": 0, "w": 1000, "h": 900} for n in ("頭頂ベース", "横髪左", "横髪右")]
+        def levels(dent):
+            side = (np.abs(xx - 500) < np.where(yy < 500, half(yy), 480) - dent * np.exp(-((yy - 400) / 40.) ** 2)) & (yy >= 400)
+            cap = parts["頭頂ベース"] & (np.abs(xx - 500) < half(yy) - dent * np.exp(-((yy - 400) / 40.) ** 2))
+            for n, m in (("頭頂ベース", cap), ("横髪左", side & (xx < 500)), ("横髪右", side & (xx >= 500))):
+                Image.fromarray(np.dstack([np.zeros((900, 1000, 3), np.uint8), (m * 255).astype(np.uint8)])).save(self.folder / "parts" / (n + ".png"))
+            return {it[1]: it for it in headrim.check(model, str(self.folder))}
+        self.assertEqual(levels(0)["head_rim"][0], "OK", levels(0)["head_rim"])
+        warn = levels(10)["head_rim"]
+        self.assertEqual(warn[0], "WARN")
+        self.assertIn("layer_round_edge", warn[3])
+        self.assertEqual(levels(40)["head_rim"][0], "OK")     # 大きな切れ込みは、髪型の形として数えない
+        self.assertEqual(levels(0)["head_round"][0], "OK")
+        model["headRound"]["dome"] = "無い名前"
+        self.assertEqual(levels(0)["head_round"][0], "WARN")
+        model["headRound"] = None
+        self.assertEqual([k for k in levels(0)], ["head_round"])
+
     def test_neck(self):
         im = np.zeros((100, 100, 4), np.uint8)
         im[:80, (10, 90), 3] = 255
