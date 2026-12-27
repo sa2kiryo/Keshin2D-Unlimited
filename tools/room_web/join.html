@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>入室 — Keshin2D</title>
+<link rel="icon" href="data:,">
+<!-- 離れた相方が、はじめに見る画面（tools/room.py が配る）。許可されるまでは、ここから先の物は、何も配らない -->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #23242b; color: #eceef4; font: 15px/1.7 "Segoe UI", "Yu Gothic UI", "Hiragino Sans", sans-serif; }
+  form { width: min(360px, calc(100vw - 72px)); padding: 26px 28px 28px; background: #16171d; border: 1px solid #353846; border-radius: 14px; }
+  h1 { margin: 0 0 6px; font-size: 17px; }
+  p { margin: 0 0 16px; color: #9aa0b2; font-size: 13px; }
+  input, button { box-sizing: border-box; width: 100%; font: inherit; border-radius: 9px; padding: 11px 12px; }
+  input { font-size: 16px; color: inherit; background: #1b1c22; border: 1px solid #474a5a; }
+  button { margin-top: 10px; color: #fff; background: #5878ee; border: 0; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  input:focus-visible, button:focus-visible { outline: 2px solid #8aa3ff; outline-offset: 1px; }
+  #msg { min-height: 1.7em; margin: 12px 0 0; color: #f0c36a; }
+  #msg.bad { color: #f08a80; }
+</style>
+</head>
+<body>
+<form id="f">
+  <h1>部屋に入る</h1>
+  <p>招いた人から届いたパスワードを入れてください。相手が「許可する」を押すと、入れます。カメラの映像と声は、相手に送られません。</p>
+  <input id="pw" type="password" aria-label="パスワード" autocomplete="off" maxlength="64" autofocus>
+  <button id="go" disabled>入る</button><!-- join.js の準備ができたら、押せるようになる -->
+  <p id="msg" role="status"></p>
+</form>
+<script type="module" src="join.js"></script>
+</body>
+</html>

@@ -27,6 +27,7 @@ Keshin2D/                       このリポジトリ
   models/index.json              画面の「モデルを選ぶ欄」に出すモデルの一覧（同梱のモデルの並びと表示名）
   start.bat, start.sh            起動（start.bat --model <モデル名>）。PY model が start_<モデル名>.bat を作る
   tools/serve.py                 表示用のサーバー（キャッシュさせない。models/ の中の、自分で作ったモデルも、一覧に足して返す）
+  tools/room.py ほか             離れた相方と動かす部屋（ベータ。roomnet.py・room_web/。設計は docs/ONLINE_DESIGN.md）
   vendor/mediapipe/              Web カメラの顔・体・手の追跡（同梱。手を加えない）
   partsgen/
     README.md, MASTER_PROMPT.md, WORKFLOW.md, KNOWHOW.md, UPSCALER.md
@@ -62,6 +63,7 @@ Keshin2D/                       このリポジトリ
       verify_model.py            動かしたときに崩れないかの、決まった確かめ（PY verify から呼ぶ。数字・目と眉のはみ出し・拡大のシート 6 枚・動き）
       chromeclose.mjs            撮影用の Chrome の探し方・起動の指定（GPU 描画・優先度）・プロファイルの場所・終了のさせ方
       uicheck.mjs                画面の操作を、Chrome を実際に動かして確かめる（node）
+      pair_uicheck.mjs           ペア配信（2 体表示）の操作を、同じように確かめる（node）
       perfcheck.mjs              1 コマにかかる時間を測る
       ref/                       動きの確認（seqshoot.py 連続で撮って段を探す、livecap.mjs 実際の時間で動かして録る、physstat.py 揺れ物が何回揺れて何秒で止まるかを数える、probe.mjs 顔のパーツの位置の数字（&pgrid=1 で、目と眉のまわりの格子も）、eyeedge.py 目と眉が輪郭からはみ出すか（両目）、headrim.py 頭を丸く動かす設定の入れ忘れと、頭のふちのへこみ。直し方も出す）
       probe.py                   絵の、指定した点の色を出す。色の条件を決める前に実測する

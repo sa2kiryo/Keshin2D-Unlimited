@@ -6,10 +6,10 @@
 // 書く所・読む所は、node partsgen/tools/state_check.mjs --print で出せる）。
 export const ST_TABLE = {
   // ---- 動かし方・表情
-  mode: [['avatar.js', 'ui.js'], ['avatar.js', 'input/camera.js', 'input/index.js', 'parts.js', 'render.js', 'sway.js', 'testhooks.js', 'ui.js'], '動かし方（mouse・camera・demo・manual）。ui.js の setMode だけが切り替える（avatar.js は、URL の mode= で初めの値を入れる）'],
+  mode: [['avatar.js', 'ui.js'], ['avatar.js', 'input/camera.js', 'input/index.js', 'parts.js', 'render.js', 'sway.js', 'testhooks.js', 'ui.js'], '動かし方（mouse・camera・demo・manual。ペア配信のサブの窓は partner）。ui.js の setMode だけが切り替える（avatar.js は、URL の mode= で初めの値を入れる）'],
   lastLive: [['ui.js'], ['input/index.js', 'ui.js'], '手で止める前の動かし方（「止めるのをやめる」「ためしに動かす」で戻る先）'],
   idle: [['render.js', 'ui.js'], ['avatar.js', 'hair.js', 'render.js', 'sway.js'], '呼吸などの自動の動きを入れるか（手で止めて、URL で姿勢を決めたときだけ false）'],
-  exprName: [['avatar.js', 'ui.js'], ['avatar.js', 'input/index.js', 'parts.js', 'testhooks.js', 'ui.js'], '今の表情の名前'],
+  exprName: [['avatar.js', 'ui.js'], ['avatar.js', 'input/index.js', 'input/partner.js', 'parts.js', 'testhooks.js', 'ui.js'], '今の表情の名前'],
   exprPrev: [['avatar.js', 'ui.js'], ['avatar.js'], '1 つ前の表情の名前（切り替えの途中を、まぜて描く）'],
   exprT0: [['avatar.js', 'ui.js'], ['avatar.js'], '表情を切り替えた時刻（ミリ秒）'],
   nowT: [['avatar.js'], ['input/demo.js', 'ui.js'], '今のコマの時刻（ミリ秒。avatar.js のコマの始まりで入れる）'],
@@ -21,8 +21,10 @@ export const ST_TABLE = {
   recalibBody: [['input/camera.js'], ['ui.js'], '「体の正面を合わせ直す」の関数'],
   bodyTrack: [['input/camera.js'], ['input/camera.js', 'render.js'], 'カメラの「体」から出した値 { w, yaw, shL, shR, roll, shiftX, shiftY, calibrating }（bodypose.js が中身を入れる）'],
   bodyTrackTest: [['testhooks.js'], ['render.js'], '確かめ用に、体の値を決まった値にする（?bt= と __setBodyTrack。null なら使わない）'],
+  drift: [['avatar.js', 'pair/host.js'], ['input/auto.js', 'render.js'], 'ペア配信での、待機中の体のゆれ（呼吸・腰の左右）の強さ 0〜1（書かなければ 1 = そのまま）'],
+  pair: [['pair/host.js'], ['input/camera.js'], 'ペア配信で、2 体を映しているか（カメラを読む回数を減らす。書かなければ、していない）'],
   // ---- 口パク
-  micOn: [['input/mic.js'], ['input/camera.js', 'input/demo.js', 'input/index.js', 'render.js', 'ui.js'], 'マイクの口パクが動いているか'],
+  micOn: [['input/mic.js'], ['input/camera.js', 'input/demo.js', 'input/index.js', 'pair/host.js', 'render.js', 'ui.js'], 'マイクの口パクが動いているか'],
   lip: [['input/mic.js'], ['input/index.js', 'input/mic.js', 'ui.js'], 'マイクの口パク（lipsync.js の startLipSync が返す物。止めているときは null）'],
   shapeEdit: [['input/mic.js', 'ui.js'], ['input/demo.js', 'input/index.js', 'ui.js'], '形を調整中の母音（その形のまま止める。空なら調整していない。URL の vowel= でも入る）'],
   talkDemo: [['input/mic.js', 'ui.js'], ['input/index.js', 'input/mic.js', 'ui.js'], '口パクデモを始めた時刻（秒。-1 = していない）'],

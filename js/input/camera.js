@@ -12,6 +12,7 @@ export async function setupCamera(env, I) {
   const MP_POSE = new URL('../../vendor/mediapipe/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', import.meta.url).href.replace(/\?.*$/, '');
   const MP_HAND = new URL('../../vendor/mediapipe/hand_landmarker/float16/1/hand_landmarker.task', import.meta.url).href.replace(/\?.*$/, '');
   LOC.landmarker = null; LOC.camReady = false; LOC.camStarting = false; LOC.lastVideoTime = -1;
+  LOC.onFrame = null; LOC.fresh = false; LOC.readT = -1e9;   // ペア配信のときの、読む回数を減らすための値（trackCamera）
   // 読み取る物の切り替え（顔・体・手）。パネルの「トラッキング」で切り替える。
   // 「カメラ」を押すたびに、顔だけに戻す（ST.resetTrack。ui.js の setMode が呼ぶ）。体と手は、使う人が入れたときだけ読む（ブラウザには覚えない。使う人の希望）。
   // 体は、上半身の向き・肩上げ・傾き・重心の移動に使う（ST.bodyTrack。点から値を出す所は bodypose.js。体に掛けるのは render.js）。
@@ -144,6 +145,14 @@ export async function setupCamera(env, I) {
   function trackCamera(time) {
     const cam = $('#cam');
     if (!LOC.camReady || cam.currentTime === LOC.lastVideoTime) return;
+    if (ST.pair) {
+      // ペア配信のときは、カメラの新しいコマが来たときだけ読む。currentTime は、同じ映像のままでも画面の更新ごとに進むので、上の見分けだけだと、
+      // 1 秒 30 コマの映像を、画面の更新の数（60 回以上）だけ読み直す。2 体の計算と同じ順番待ちに入るので、ここを減らす（1 体のときは、前と同じ）。
+      // 新しいコマの知らせが来ない環境では、45 ミリ秒に 1 回読む
+      if (!LOC.onFrame && cam.requestVideoFrameCallback) { LOC.onFrame = () => { LOC.fresh = true; cam.requestVideoFrameCallback(LOC.onFrame); }; cam.requestVideoFrameCallback(LOC.onFrame); }
+      if (!LOC.fresh && time - LOC.readT < 45) return;
+      LOC.fresh = false; LOC.readT = time;
+    }
     LOC.lastVideoTime = cam.currentTime;
     const t0 = performance.now();
     const res = ST.track.face ? LOC.landmarker.detectForVideo(cam, time) : null;

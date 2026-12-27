@@ -1,11 +1,11 @@
 // 入力のうち、自動のまばたき・視線のばね・ゆらぎ（wob）。js/input/index.js が呼ぶ（リファクタリング B4。js/input.js から分けた。式は前と同じ）。
 // 返す物: blink・autoBlink・saccade・autoGaze・GAZE_SPRING・gazeStep・wob
 export function setupAuto(env) {
-  const { TAU, USER, clamp, cur, eyeTune, lerp, random, smoother, target } = env;
+  const { ST, TAU, USER, clamp, cur, eyeTune, lerp, random, smoother, target } = env;
   // 自動まばたき。閉じるのは加速しながら速く、開くのは減速しながら少しゆっくり。開いた直後に一瞬だけ見開く。
   // 種類は 3 つ（ふつう・二度・長め）で、時間は毎回少し変える（時間と割合は PuruPuruPNGTuber の blinkEventSteps に合わせた）
   const rnd = (a, b) => a + random() * (b - a);
-  const blink = { next: 1200, steps: null, i: 0, t0: 0 };
+  const blink = { next: 1200, steps: null, i: 0, t0: 0, k: 1 };   // k: 次のまばたきまでの間に掛ける倍率（ペア配信のサブが、ぼーっとしているときに延ばす）
   function blinkSteps() {
     const r = random();   // [閉じる, 閉じたまま, 開く, 次までの間] ms
     if (r < 0.18) return [[rnd(62, 86), rnd(32, 56), rnd(108, 146), rnd(86, 142)], [rnd(58, 82), rnd(30, 52), rnd(118, 158), 0]];
@@ -32,7 +32,7 @@ export function setupAuto(env) {
     t -= s[2];
     const tail = last ? BLINK_POP : s[3];
     if (t < tail) return 1 + 0.04 * (1 - smoother(clamp(t / BLINK_POP, 0, 1)));
-    if (last) { blink.steps = null; blink.next = time + (random() < 0.2 ? rnd(850, 1500) : rnd(1900, 4600)); return 1; }
+    if (last) { blink.steps = null; blink.next = time + (random() < 0.2 ? rnd(850, 1500) : rnd(1900, 4600)) * blink.k; return 1; }
     blink.i++; blink.t0 = time;
     return 1;
   }
@@ -58,6 +58,7 @@ export function setupAuto(env) {
     cur[key] = clamp(cur[key], -1.2, 1.2);
     g.pt = tg;
   }
-  const wob = (t, s) => 0.5 * Math.sin(t * 0.61 + s) + 0.3 * Math.sin(t * 1.37 + s * 2.1) + 0.2 * Math.sin(t * 2.9 + s * 3.3);   // ゆらぎ（-1〜1）
+  // 頭のゆらぎ（-1〜1）。ペア配信で体のゆれ（ST.drift）を弱めている間は、頭のゆらぎも 3 割まで弱める（頭の上下は、体の上下に伝わる。書いていなければ 1 倍）
+  const wob = (t, s) => (0.5 * Math.sin(t * 0.61 + s) + 0.3 * Math.sin(t * 1.37 + s * 2.1) + 0.2 * Math.sin(t * 2.9 + s * 3.3)) * (0.3 + 0.7 * (ST.drift ?? 1));
   return { blink, autoBlink, saccade, autoGaze, GAZE_SPRING, gazeStep, wob };
 }

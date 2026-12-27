@@ -21,10 +21,10 @@ export function spring(o, x, v, target, om, d, dt) {
 
 // 体の横ゆれ（swayT）・傾き（rollT）・ひねり（twT。上限 twMax）の、ねらいの値。
 // F: そのコマの顔・体の値（yaw・roll・bodyX）、bt・btW: ボディトラッキングの値と重み（0 なら、体を読まないときの式）、
-// bm1: 体の動きの強さ（tune.bodyMove × 好み、1 まで）、idle: 待機中の動きを入れるか、time: ミリ秒、uBody: 好みの「体」× motionScale.body、yawMax: tune.yawMax
+// bm1: 体の動きの強さ（tune.bodyMove × 好み、1 まで）、idle: 待機中の動きを入れるか（true・false か、0〜1 の強さ。true は 1 と同じ）、time: ミリ秒、uBody: 好みの「体」× motionScale.body、yawMax: tune.yawMax
 export function bodyTargets(F, bt, btW, bm1, idle, time, uBody, yawMax) {
   const swayF = F.bodyX * 46 + F.yaw * 0.55, rollF = F.roll * DEG * 0.12 + F.bodyX * 0.02;
-  const swayT = (btW > 0 ? lerp(swayF, bt.shiftX * 58 * bm1 + F.yaw * 0.25, btW) : swayF) + (idle ? Math.sin(time * 0.0007) * 4 * uBody : 0);
+  const swayT = (btW > 0 ? lerp(swayF, bt.shiftX * 58 * bm1 + F.yaw * 0.25, btW) : swayF) + (idle ? Math.sin(time * 0.0007) * 4 * uBody * idle : 0);
   const rollT = btW > 0 ? lerp(rollF, bt.roll * bm1 + F.roll * DEG * 0.06, btW) : rollF;
   // 体のひねり（顔の向きにつられる分）。動きの好み「体」は 100% までしか効かせず、その 0.75 倍にする。
   // 「体」150% をそのまま掛けていたときは、横を向ききると、胴の手前の側が 7% ほど横に広がって見えた（うさぎの胸。今は 3.6% ほど）
@@ -40,7 +40,7 @@ export function bodyTargets(F, bt, btW, bm1, idle, time, uBody, yawMax) {
 // legSway: tune.legSway、hipStatic: 腰の重さ（model.hipStatic）
 export function hipTarget(F, bt, btW, idle, time, uBody, yawMax, legSway, hipStatic) {
   const hipF = F.bodyX * 34 + Math.sin((F.yaw / 30) * yawMax * DEG) * 70;
-  return legSway * hipStatic * ((btW > 0 ? lerp(hipF, bt.shiftX * 72 + bt.yaw * 36, btW) : hipF) + (idle ? Math.sin(time * 0.0014) * 16 * uBody : 0));
+  return legSway * hipStatic * ((btW > 0 ? lerp(hipF, bt.shiftX * 72 + bt.yaw * 36, btW) : hipF) + (idle ? Math.sin(time * 0.0014) * 16 * uBody * idle : 0));
 }
 
 // 肩上げの、ねらいの値（体を読むときだけ。最大 46px）

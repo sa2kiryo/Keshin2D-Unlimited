@@ -92,7 +92,7 @@ export function setupGL(env) {
       }
     }
     const m = makeMesh(new Float32Array(n * 2), uv, new Uint16Array(idx));
-    m.rest = rest; m.n = n;
+    m.rest = rest; m.n = n; m.nx = nx; m.ny = ny;   // nx・ny: 横と縦のます目の数（画面より下の行を省くときに使う。render.js）
     return m;
   }
   // 短冊や四角を毎フレーム作り直す用（口）

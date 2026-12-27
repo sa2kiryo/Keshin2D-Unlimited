@@ -81,14 +81,30 @@
   label.sl { display: grid; grid-template-columns: 104px 1fr 40px; gap: 6px; align-items: center; margin: 2px 0; }
   label.sl span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12px; }
   /* 「好みに合わせる」のスライダーは、名前と値を上に、つまみを下に、幅いっぱいで置く（細かく動かしやすいように） */
-  #prefs label.sl { grid-template-columns: 1fr auto; row-gap: 1px; margin: 7px 0 9px; align-items: baseline; }
-  #prefs label.sl input[type=range] { grid-column: 1 / -1; grid-row: 2; margin: 0; }
-  #prefs label.sl span:last-child { color: var(--accent2); }
+  #prefs label.sl, #pair label.sl { grid-template-columns: 1fr auto; row-gap: 1px; margin: 7px 0 9px; align-items: baseline; }
+  #prefs label.sl input[type=range], #pair label.sl input[type=range] { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+  #prefs label.sl span:last-child, #pair label.sl span:last-child { color: var(--accent2); }
   #dirs { justify-content: center; }
   button.mini { padding: 2px 8px; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
   .hint { color: var(--dim); margin-top: 5px; font-size: 12px; }
   .hint button { margin-left: 4px; }
+
+  /* ペア配信（2 体表示）。サブは、同じページを透過の iframe で重ねる（js/pair/host.js）。奥と手前は z-index だけで替える（サブは 1 か 3）。
+     重なりの順は、ペアの間（body.pair）だけ付ける */
+  .pairsub { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  body.pair #view { z-index: 2; }
+  body.pair #ui, body.pair #campv, body.pair #showui { z-index: 10; }
+  .pairrow { display: grid; grid-template-columns: 1fr 132px; align-items: center; margin: 7px 0; }
+  .pairrow .seg button { padding: 4px; }
+  #pairroom { margin-top: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+  #pairroom summary { cursor: pointer; font-weight: 600; }
+  #pairroom [hidden] { display: none; }
+  #pairroom .bad { color: #ff9d9d; }
+  #pairroom .row button { flex: 1; }
+  #pairroom button.wide { margin-top: 8px; }
+  #pairroom textarea { box-sizing: border-box; width: 100%; height: 6em; margin-top: 6px; font: 11px/1.5 Consolas, monospace; color: inherit; background: var(--btn); border: 1px solid var(--line2); border-radius: 8px; }
+  #pairroom a { color: var(--accent2); }
 
   /* 折りたたみ */
   .sec { border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; background: var(--card); }
@@ -123,6 +139,12 @@
 </style>
 </head>
 <body class="bg-room">
+<!-- 配信用の URL（ui=0・bg=…）は、読み込みの間も、パネルと背景を出さない（OBS で開くたびに、0.7 秒ほど配信に映っていた）。読み込みのあとは、ui.js が同じ指定で決め直す -->
+<script>
+  { const q = new URLSearchParams(location.search), b = document.body, bg = q.get('bg') || '';
+    if (q.get('ui') === '0') b.classList.add('noui', 'pure');
+    if (/^\w+$/.test(bg)) b.className = b.className.replace(/bg-\w+/, 'bg-' + bg); }
+</script>
 <canvas id="view"></canvas>
 <video id="cam" playsinline muted></video>
 <div id="campv"><canvas width="400" height="300"></canvas><button class="cpvx" title="この確認の表示を消す（パネルの「カメラの確認を右下に出す」で、また出せます）">✕</button></div>
@@ -172,7 +194,13 @@
   </div>
   <div class="hint">画面をドラッグで位置、ホイールで大きさ。<button id="viewreset" class="ghost">配置を戻す</button></div>
 
-  <div class="sec main" data-sec="prefs"><button class="sechead">好みに合わせる<small>動き・向きの上限・口</small></button><div class="secbody" id="prefs">
+  <div class="sec main" data-sec="pair"><button class="sechead">ペア<small>2 体を並べる</small></button><div class="secbody" id="pair">
+    <div class="pairrow"><span>サブのキャラ</span><select id="pairsel" title="メインのとなりに並べるキャラ。自動で動きます"><option value="">なし</option></select></div>
+    <div class="hint" id="pairmsg"></div>
+    <div id="pairopts" hidden></div>
+  </div></div>
+
+  <div class="sec" data-sec="prefs"><button class="sechead">好みに合わせる<small>動き・向きの上限・口</small></button><div class="secbody" id="prefs">
     <div class="blk" id="p_feel"></div>
     <div class="blk" id="p_limits"></div>
     <div class="blk" id="p_lip"></div>
@@ -194,6 +222,7 @@
 <button id="showui" title="パネルを出す（H キーでも切り替え）">☰</button>
 <!-- エンジンの js は、開くたびに新しい版を取りに行く（?v= に今の時刻。avatar.js は、同じ印を、あとから読み込む js にも付ける）。
      印が無いと、ブラウザが前の版をしまったまま使い、直したエンジンが効かないことがある -->
-<script type="module">import('./js/avatar.js?v=' + Date.now());</script>
+<!-- 読み込みに失敗したら、理由を window.__loadError に残す（ペア配信で、メインの窓が、サブの窓の失敗を知るため） -->
+<script type="module">import('./js/avatar.js?v=' + Date.now()).catch((e) => { window.__loadError = String((e && e.message) || e); throw e; });</script>
 </body>
 </html>

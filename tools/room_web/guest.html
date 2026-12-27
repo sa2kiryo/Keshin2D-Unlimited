@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>相方の画面 — Keshin2D</title>
+<link rel="icon" href="data:,">
+<!-- 許可された相方の画面（ベータ。tools/room.py が配る）。カメラを読んで、動きの数字だけを送る。キャラの絵は出さない（配らないため） -->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #23242b; color: #eceef4; font: 15px/1.7 "Segoe UI", "Yu Gothic UI", "Hiragino Sans", sans-serif; }
+  main { box-sizing: border-box; width: min(460px, 100vw); padding: 22px 26px 26px; background: #16171d; border: 1px solid #353846; border-radius: 14px; }
+  h1 { margin: 0 0 8px; font-size: 17px; }
+  p { margin: 0 0 12px; color: #9aa0b2; font-size: 13px; }
+  button { font: inherit; color: inherit; background: #2a2c37; border: 1px solid #474a5a; border-radius: 9px; padding: 7px 12px; cursor: pointer; }
+  button.on { background: #5878ee; border-color: #5878ee; color: #fff; }
+  button:disabled { opacity: .55; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #8aa3ff; outline-offset: 1px; }
+  #start { width: 100%; padding: 11px 12px; background: #5878ee; border: 0; color: #fff; }
+  #link { color: #f0c36a; font-size: 14px; } #link.live { color: #6fd3a0; } #link.bad { color: #f08a80; }
+  #cam { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  #campv { margin: 12px 0; border-radius: 10px; overflow: hidden; background: #f4f5f9; }
+  #campv canvas { display: block; width: 100%; aspect-ratio: 4 / 3; }
+  body:not(.cam-live) #campv { display: none; }
+  #status { min-height: 1.7em; }
+  label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+  #exprs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+</style>
+</head>
+<body class="mode-camera">
+<main>
+  <h1>相方の画面（ベータ）</h1>
+  <p id="link" role="status">○ つないでいます…</p>
+  <p id="side"></p>
+  <video id="cam" playsinline muted></video>
+  <button id="start">カメラを始める</button>
+  <div id="campv"><canvas width="400" height="300"></canvas></div>
+  <p id="status" role="status"></p>
+  <label title="鏡のように動かします。向きが逆に感じるときに切り替えてください"><input id="mirror" type="checkbox" checked>鏡写し</label>
+  <div id="exprs"></div>
+  <p style="margin:14px 0 0">送るのは、動きの数字と表情の名前だけです。カメラの映像と声は送りません。声は、通話アプリを使ってください。この画面を開いたままにしている間、動きます。</p>
+</main>
+<script type="module" src="guest.js"></script>
+</body>
+</html>

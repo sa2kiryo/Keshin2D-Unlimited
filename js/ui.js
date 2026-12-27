@@ -1,7 +1,7 @@
 // 操作パネル（設定の表示と保存・表情のボタン・OBS 用の URL）。avatar.js から分けた（Unlimited のリファクタリングの段階 1。中身は変えていない）。
-// env: avatar.js の値と関数（$・EX_KEYS・HAT_SWAY・IRIS_DIFF・KM_SHAPE・KM_SHAPE_INIT・KM_SHAPE_KEY・KM_SHAPE_KEYS・LAYERS・LS・MODEL_NAME・P_OF・ST・URLSET・USER・VIEW・act・actStop・blink・body・clamp・cur・diffW・ex・exFrom・eyeTune・keyMouth・lipNow・lipSet・model・parts・previewMotion・q・restMouth・startCamera・startMic・status・step・stopMic・target・tune・urlNum）、そのときの値（getter）: EXPR・EYE_TUNE・PARAMS・PHYS・PHYS_BY_LAYER・PHYS_SLIDERS・TUNE・USER_ITEMS
+// env: avatar.js の値と関数（$・EX_KEYS・HAT_SWAY・IRIS_DIFF・KM_SHAPE・KM_SHAPE_INIT・KM_SHAPE_KEY・KM_SHAPE_KEYS・LAYERS・LS・MODEL_NAME・PAIR（ペア配信。name・set・host）・PAIR_URL（URL の pair=）・P_OF・ST・SUB（サブの窓か）・URLSET・USER・VIEW・act・actStop・blink・body・clamp・cur・diffW・ex・exFrom・eyeTune・keyMouth・lipNow・lipSet・model・parts・previewMotion・q・restMouth・startCamera・startMic・status・step・stopMic・target・tune・urlNum）、そのときの値（getter）: EXPR・EYE_TUNE・PARAMS・PHYS・PHYS_BY_LAYER・PHYS_SLIDERS・TUNE・USER_ITEMS
 export function setupUI(env) {
-  const { $, EX_KEYS, HAT_SWAY, IRIS_DIFF, KM_SHAPE, KM_SHAPE_INIT, KM_SHAPE_KEY, KM_SHAPE_KEYS, LAYERS, LS, MODEL_NAME, P_OF, ST, URLSET, USER, VIEW, act, actStop, blink, body, clamp, cur, diffW, ex, exFrom, eyeTune, keyMouth, lipNow, lipSet, model, parts, previewMotion, q, restMouth, startCamera, startMic, status, step, stopMic, target, tune, urlNum } = env;
+  const { $, EX_KEYS, HAT_SWAY, IRIS_DIFF, KM_SHAPE, KM_SHAPE_INIT, KM_SHAPE_KEY, KM_SHAPE_KEYS, LAYERS, LS, MODEL_NAME, PAIR, PAIR_URL, P_OF, ST, SUB, URLSET, USER, VIEW, act, actStop, blink, body, clamp, cur, diffW, ex, exFrom, eyeTune, keyMouth, lipNow, lipSet, model, parts, previewMotion, q, restMouth, startCamera, startMic, status, step, stopMic, target, tune, urlNum } = env;
   const LOC = {};   // このファイルの中だけで使う、そのときの値（前は、ほかのファイルと分け合う ST に置いていた。リファクタリング B5）
   // ---- UI --------------------------------------------------------------------
   function setExpr(name) {
@@ -392,18 +392,28 @@ export function setupUI(env) {
     show();
   }
   { const nm = $('#modelname'); if (nm) nm.textContent = MODEL_NAME; }
+  // ペア配信のサブを選ぶ欄。選ぶと、その場でサブを読み込む（js/pair/host.js。調整の欄は js/pair/panel.js）
+  const pairOption = (name, label) => {
+    const s = $('#pairsel'); let o = [...s.options].find((x) => x.value === name);
+    if (!o) { o = document.createElement('option'); o.value = name; o.textContent = name; o.title = name; s.appendChild(o); }
+    if (label) o.textContent = label;
+  };
+  pairOption(MODEL_NAME); if (PAIR_URL) { pairOption(PAIR_URL); $('#pairsel').value = PAIR_URL; }
+  $('#pairsel').addEventListener('change', (e) => PAIR.set(e.target.value));
   // モデルを選ぶ欄。models/index.json（{"models": [{"name": フォルダ名, "label": 表示名}, …]}）に 2 体以上あれば、名前の表示の代わりに出す。
   // tools/serve.py は、この一覧に、models/ の中にあるほかのモデル（自分で作った物）を足して返す。一覧が無い・読めないときは、名前の表示だけ。
-  fetch('models/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
+  // 同じ一覧を、ペア配信のサブを選ぶ欄にも入れる。サブの窓（SUB）では、どちらの欄も使わないので、読まない
+  if (!SUB) fetch('models/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
     const sel = $('#modelsel'), nm = $('#modelname');
     const list = (j && Array.isArray(j.models) ? j.models : []).filter((m) => m && /^[A-Za-z0-9_\-]+$/.test(m.name || ''));
+    for (const m of list) pairOption(m.name, m.label);
     if (!sel || !list.length) return;
     if (!list.some((m) => m.name === MODEL_NAME)) list.push({ name: MODEL_NAME });   // 一覧に無いモデルを開いているときも、選ばれた状態で出す
     if (list.length < 2) return;
     for (const m of list) { const o = document.createElement('option'); o.value = m.name; o.textContent = m.label || m.name; o.title = m.name; sel.appendChild(o); }
     sel.value = MODEL_NAME; sel.hidden = false; if (nm) nm.hidden = true;
-    // 選んだら、そのモデルで開き直す。配置・表情・調整の指定は、モデルごとの物なので引き継がない（髪の表示と背景だけ引き継ぐ）
-    sel.addEventListener('change', () => { const p = new URLSearchParams(); p.set('model', sel.value); for (const k of ['hair', 'bg']) if (q.has(k)) p.set(k, q.get(k)); location.search = p.toString(); });
+    // 選んだら、そのモデルで開き直す。配置・表情・調整の指定は、モデルごとの物なので引き継がない（髪の表示と背景、今のサブだけ引き継ぐ）
+    sel.addEventListener('change', () => { const p = new URLSearchParams(); p.set('model', sel.value); for (const k of ['hair', 'bg']) if (q.has(k)) p.set(k, q.get(k)); if (PAIR.name) p.set('pair', PAIR.name); location.search = p.toString(); });
   }).catch(() => { /* 一覧が無ければ、名前の表示だけ */ });
   // 「マウス」を押したら、表情も通常に戻す（いつでも、最初の状態へ戻れるように）
   // 「カメラ」を押したときは、トラッキングを顔だけに戻す（ほかの動かし方から切り替えたときだけ。カメラの最中にもう 1 回押しても、選んだ物はそのまま）
@@ -417,7 +427,7 @@ export function setupUI(env) {
   { // マイクの音の大きさと、いま聞こえている母音（ふだんの画面）
     const bar = $('#micmeter i'), vw = $('#micvowel'), JA = { a: 'あ', i: 'い', u: 'う', e: 'え', o: 'お' };
     let last = '';
-    setInterval(() => {
+    if (!SUB) setInterval(() => {
       const w = ST.micOn ? Math.round(100 * clamp(Math.sqrt(lipNow.vol) * 1.8, 0, 1)) + '%' : '0';
       if (w !== last) { bar.style.width = w; last = w; }
       const t = ST.micOn ? (JA[lipNow.top] || '') : '';
@@ -462,7 +472,7 @@ export function setupUI(env) {
       t = setTimeout(() => document.body.classList.remove('peek'), 2500);
     });
   }
-  addEventListener('keydown', (e) => {
+  if (!SUB) addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const el = e.target || {}, tag = el.tagName || '';
     if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox')) return;   // 文字を打つ欄では、効かせない
@@ -471,8 +481,9 @@ export function setupUI(env) {
   });
   // ---- OBS 用の URL: 今の配置・動かし方と、調整した値（キャラの初期値と違う物だけ）を入れた URL を作る。
   // 調整した値はブラウザに覚えるだけなので、OBS のブラウザソース（別の保存場所）には、そのままでは引き継がれない
-  $('#obsurl').addEventListener('click', () => {
-    const r3 = (v) => Math.round(v * 1000) / 1000;
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  // この窓のキャラの、調整した値（set= の中身）。ペアのときは、サブの窓の分も、同じ関数で集める（avatar.js の __pair.getSet）
+  const tuneSet = () => {
     const set = {};
     const put = (g, k, v) => { (set[g] = set[g] || {})[k] = r3(v); };
     for (const u of env.USER_ITEMS) if (Math.abs(USER[u.key] - u.def) > 1e-6) put('user', u.key, USER[u.key]);
@@ -481,11 +492,19 @@ export function setupUI(env) {
     for (const s of env.PHYS) for (const sl of env.PHYS_SLIDERS) if (Math.abs(s[sl.key] - s.def[sl.key]) > 1e-6) { set.phys = set.phys || {}; (set.phys[s.id] = set.phys[s.id] || {})[sl.key] = r3(s[sl.key]); }
     for (const ph of env.PHYS) if (Math.abs(ph.ug - 1) > 1e-6) put('uphys', ph.id, ph.ug);
     if (LOC.vowelsOut) { const vo = LOC.vowelsOut(); if (Object.keys(vo).length) set.vowels = vo; }
+    return set;
+  };
+  $('#obsurl').addEventListener('click', () => {
+    const set = tuneSet(), pair = PAIR.name && PAIR.host ? PAIR.host.urlParts() : null;   // pair: 2 体に共通の枠 G と、ペアの設定（js/pair/host.js）
+    if (PAIR.name && !pair) { $('#obsmsg').textContent = 'サブのキャラを読み込んでいます。2 体が並んでから、もう一度押してください。'; return; }
+    if (pair) set.pair = pair.set;
+    const V = pair ? pair.G : VIEW;
     const p = new URLSearchParams();
     p.set('model', MODEL_NAME); p.set('ui', '0'); p.set('bg', 'transparent');
     if (!ST.showHair) p.set('hair', '0');
     if (ST.mode === 'camera' || ST.mode === 'demo') p.set('mode', ST.mode);
-    p.set('cx', Math.round(VIEW.cx)); p.set('cy', Math.round(VIEW.cy)); p.set('zoom', r3(1060 / VIEW.half));
+    if (pair) p.set('pair', PAIR.name);
+    p.set('cx', Math.round(V.cx)); p.set('cy', Math.round(V.cy)); p.set('zoom', r3(1060 / V.half));
     if (Object.keys(set).length) p.set('set', JSON.stringify(set));
     const url = location.origin + location.pathname + '?' + p.toString();
     const msg = $('#obsmsg');
@@ -496,8 +515,10 @@ export function setupUI(env) {
       msg.parentElement.insertBefore(box, msg);
     }
     box.value = url; box.select();
+    // 動かし方ごとの注意（OBS 32.2 の中で確かめた。くわしくは README の「OBS で使う」）
+    const how = ST.mode === 'camera' ? 'カメラを使うには、OBS の起動のしかたを変える必要があります（README の「OBS で使う」）。' : ST.mode === 'demo' ? '' : 'OBS の中では、マウスを追いません。動かすときは、「カメラ」か「おまかせ」にしてから、もう一度コピーしてください。';
     const tail = 'OBS の「ブラウザ」ソースの URL に貼ってください。起動した黒い窓（サーバー）は、開いたままにします。調整を変えたら、もう一度コピーして貼り直します（マイクの声の覚えは、URL には入りません）。';
-    const done = (ok) => { msg.textContent = (ok ? 'コピーしました。' : '上の文字を選んでコピーしてください。') + tail; };
+    const done = (ok) => { msg.textContent = (ok ? 'コピーしました。' : '上の文字を選んでコピーしてください。') + tail + how; };
     done(false);   // 先に案内を出す（コピーの結果が返ってこない環境がある）
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(false));
   });
@@ -519,5 +540,5 @@ export function setupUI(env) {
     ex.eyeMul = e.eyeMul ?? 1; ex.mouthWidth = e.mouthWidth ?? 1; ex.eyeMulR = e.eyeMulR ?? 1; ex.eyeMulL = e.eyeMulL ?? 1;
     for (const d of e.diffs || []) diffW[d] = 1;
   }
-  return { secManual, setExpr, setMode };
+  return { buildSliders, secManual, setExpr, setMode, tuneSet };
 }

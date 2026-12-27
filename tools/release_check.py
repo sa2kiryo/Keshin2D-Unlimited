@@ -8,7 +8,7 @@
   --models  確かめるモデル（標準は models/index.json の全モデル）
   --rebase  6 の基準の絵を、撮り直す（エンジンの見た目を、わざと変えたあとに）
 
-  1 JS の文法（node --check。GitHub Actions の ci.yml と同じ範囲）と、エンジンの単体の確かめ（ボディトラッキングの値の向き bodypose_check.mjs・URL の指定の表 urlopts_check.mjs・体の姿勢の計算 pose_check.mjs・揺れ物 physics_check.mjs・ST の表 state_check.mjs）
+  1 JS の文法（node --check。GitHub Actions の ci.yml と同じ範囲）と、エンジンの単体の確かめ（ボディトラッキングの値の向き bodypose_check.mjs・URL の指定の表 urlopts_check.mjs・体の姿勢の計算 pose_check.mjs・揺れ物 physics_check.mjs・ST の表 state_check.mjs・ペア配信の配置とサブの動き pair_check.mjs・離れた相方と動かす部屋のサーバー room_check.py）
   2 tools/check_repo.py
   3 git の衛生: 入れないはずのファイル（.gitignore に当たる物）が追跡されていないか・
     追跡しているファイルに、手元のパス（C:\\Users\\<名前>\\ など）が無いか。
@@ -16,7 +16,7 @@
   4 pipeline.py calib（基準画像との照らし合わせ）: FIX が 0・WARN が前より増えていない
   5 別名（<モデル>_rc）で書き出し直して、models/<モデル>/ とファイルごとに比べる。試しの物は、失敗しても必ず消す
   6 決まった 64 姿勢を撮って、作業フォルダの基準と画素で比べる（demo_* も。乱数は seed=1 で決まった並び。基準が無ければ作るだけ）
-  7 画面の操作（partsgen/tools/uicheck.mjs）
+  7 画面の操作（partsgen/tools/uicheck.mjs と、ペア配信の pair_uicheck.mjs・離れた相方と動かす部屋の room_uicheck.mjs）
   8 撮影の処理が残っていないか（partsgen/tools/procs.ps1。Windows だけ）
 
 4・5 は、作業フォルダ（partsgen/tools/kenv.py。描かせた絵のある所）があるモデルだけ。無ければ「飛ばした」。
@@ -68,7 +68,7 @@ def run(cmd, log=None, timeout=1800):
 
 # ---- 1〜3: 数秒で終わる物
 
-UNIT_MJS = ["bodypose_check.mjs", "urlopts_check.mjs", "pose_check.mjs", "physics_check.mjs", "state_check.mjs"]   # エンジンの単体の確かめ（partsgen/tools/。ci.yml でも走らせる）
+UNIT_MJS = ["bodypose_check.mjs", "urlopts_check.mjs", "pose_check.mjs", "physics_check.mjs", "state_check.mjs", "pair_check.mjs"]   # エンジンの単体の確かめ（partsgen/tools/。ci.yml でも走らせる）
 
 
 def js_syntax():
@@ -78,8 +78,8 @@ def js_syntax():
     bad = []
     with tempfile.TemporaryDirectory() as td:
         # エンジンは ES モジュール（.mjs として読ませる。ci.yml と同じ）。js/ の下のフォルダも（名前は「フォルダ_ファイル」にして並べる）
-        for f in sorted(glob.glob(os.path.join(ROOT, "js", "**", "*.js"), recursive=True)):
-            dst = os.path.join(td, os.path.relpath(f, os.path.join(ROOT, "js"))[:-3].replace(os.sep, "_") + ".mjs")
+        for f in sorted(glob.glob(os.path.join(ROOT, "js", "**", "*.js"), recursive=True)) + sorted(glob.glob(os.path.join(ROOT, "tools", "room_web", "*.js"))):
+            dst = os.path.join(td, os.path.relpath(f, ROOT)[:-3].replace(os.sep, "_") + ".mjs")
             shutil.copy(f, dst); files.append(dst)
         for f in files:
             rc, out = run([NODE, "--check", f])
@@ -90,7 +90,10 @@ def js_syntax():
         rc, out = run([NODE, os.path.join(PT, u)])
         if rc:
             bad.append(u + ": " + (out.strip().splitlines()[-1] if out.strip() else str(rc)))
-    say(1, "JS の文法", "NG" if bad else "ok", "%d ファイル・単体の確かめ %d 本" % (len(files), len(UNIT_MJS)) + ("。" + " / ".join(bad[:3]) if bad else ""))
+    rc, out = run([sys.executable, "-I", os.path.join(PT, "room_check.py")], timeout=120)   # 離れた相方と動かす部屋（ベータ）のサーバー。この PC の中だけで試す
+    if rc:
+        bad.append("room_check.py: " + (out.strip().splitlines()[-1] if out.strip() else str(rc)))
+    say(1, "JS の文法", "NG" if bad else "ok", "%d ファイル・単体の確かめ %d 本" % (len(files), len(UNIT_MJS) + 1) + ("。" + " / ".join(bad[:3]) if bad else ""))
 
 
 def check_repo(logd):
@@ -286,12 +289,14 @@ def regress(models, rc_dir, logd, rebase):
 
 
 def uicheck(models, rc_dir, logd):
-    for m in models:
-        label = "画面の操作 %s" % m
+    # ペア配信（2 体表示）は、1 組だけ。対象のモデルの初めの 2 体（1 体だけなら、同じモデル同士）
+    pair = (["kuro", "usagi"] if {"kuro", "usagi"} <= set(models) else [models[0], models[min(1, len(models) - 1)]]) if models else []
+    jobs = [("画面の操作 %s" % m, "uicheck.mjs", [m], m) for m in models] + ([("ペア %s + %s" % tuple(pair), "pair_uicheck.mjs", pair, "pair"), ("離れた相方 %s + %s" % tuple(pair), "room_uicheck.mjs", pair, "room")] if pair else [])
+    for label, tool, args, name in jobs:
         if not NODE:
             say(7, label, "飛ばし", "node がありません"); continue
-        outd = os.path.join(rc_dir, "ui", m)
-        rc, out = run([NODE, os.path.join(PT, "uicheck.mjs"), m, outd], os.path.join(logd, "7_uicheck_%s.txt" % m), timeout=900)
+        outd = os.path.join(rc_dir, "ui", name)
+        rc, out = run([NODE, os.path.join(PT, tool)] + args + [outd], os.path.join(logd, "7_uicheck_%s.txt" % name), timeout=900)
         lines = [l for l in out.splitlines() if l.strip()]
         ng = [l[3:].strip() for l in lines if l.startswith("NG ") and not re.match(r"NG \d+ 件", l)]
         okn = len([l for l in lines if l.startswith("ok ")])

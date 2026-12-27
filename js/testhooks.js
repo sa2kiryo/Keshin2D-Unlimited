@@ -1,9 +1,9 @@
 // 確かめの道具（uicheck.mjs・livecap.mjs・probe.mjs・eyeedge.py・verify_model.py）が読む窓口（リファクタリング B1。avatar.js の終わりから移した。中身は同じ）。
-// avatar.js が、起動の最後に 1 回呼ぶ。env: avatar.js の値（FACE_TOP・HX・PHYS・R0・SKIN・ST・USER・brows・byName・cur・eyes・headPose・model・mouth・nose・q・surfMap・tune）
+// avatar.js が、起動の最後に 1 回呼ぶ。env: avatar.js の値（FACE_TOP・HX・PHYS・R0・SKIN・ST・USER・VIEW・brows・byName・cur・eyes・headPose・model・mouth・nose・parts・q・surfMap・tune）
 export function installTestHooks(env) {
-  const { FACE_TOP, HX, PHYS, R0, SKIN, ST, USER, brows, byName, cur, eyes, headPose, model, mouth, nose, q, surfMap, tune } = env;
+  const { FACE_TOP, HX, PHYS, R0, SKIN, ST, USER, VIEW, brows, byName, cur, eyes, headPose, model, mouth, nose, parts, q, surfMap, tune } = env;
   window.__ready = true;
-  window.__state = () => ({ mode: ST.mode, expr: ST.exprName, yaw: cur.yaw, pitch: cur.pitch, user: Object.assign({}, USER) });   // 確認の道具（uicheck.mjs）が読む
+  window.__state = () => ({ mode: ST.mode, expr: ST.exprName, yaw: cur.yaw, pitch: cur.pitch, eyeR: cur.eyeR, mouthOpen: cur.mouthOpen, user: Object.assign({}, USER) });   // 確認の道具（uicheck.mjs）が読む
   // 揺れ物の今の状態（確認の道具 livecap.mjs --probe が読む。何回揺れて、何秒で止まるかを、数字で見るため）。J は、固い板（frame）の一次の変換
   // 確認用のボディトラッキング（カメラの無い PC で、体の向き・肩上げを撮る）: __setBodyTrack({yaw: 1, shL: 1}) か、URL の ?bt=yaw:1,shL:1,roll:0.1。
   // 書かなければ null（ふだんは使わない）。カメラの「体」と同じ値（js/bodypose.js の説明）を、重み w 1 で入れる
@@ -15,6 +15,23 @@ export function installTestHooks(env) {
     window.__setBodyTrack(o);
   }
   window.__phys = () => PHYS.map((s) => ({ id: s.id, phi: s.phi, phi2: s.phi2, by: s.by, J: s.frameObj ? Array.from(s.frameObj.J) : null, ...(typeof s.phi3 === 'number' ? { phi3: s.phi3 } : {}) }));
+
+  // ペア配信で、見えない所を省いた計算（render.js の deformAbove）の確かめ（pair_uicheck.mjs が読む）。省いた点を、今の姿勢で全部計算し直して、
+  // 画面の下の端より上に来る物を返す（bad: { レイヤーの名前: はみ出した量 }。空なら、消えた物は無い）。cut は、省いた点の割合
+  window.__crop = () => {
+    const o = [0, 0], bot = VIEW.cy + VIEW.half, bad = {};
+    let cut = 0, tot = 0;
+    for (const p of parts) {
+      const m = p.mesh, k0 = (p.rows + (p.rows ? 1 : 0)) * (m.nx + 1);
+      tot += m.n;
+      if (p.off) { cut += m.n; continue; }   // 濃さ 0 で、描いていない物
+      if (p.rows >= m.ny) continue;
+      cut += m.n - k0;
+      for (let k = k0; k < m.n; k++) { p.deform(m.rest[k * 2], m.rest[k * 2 + 1], o); if (o[1] < bot) bad[p.L.name] = Math.max(bad[p.L.name] || 0, Math.round(bot - o[1])); }
+    }
+    return { bad, cut: cut / tot };
+  };
+  window.__view = () => Object.assign({}, VIEW);
 
   // ---- 計測用（?probe=1）: 今の姿勢で、頭の輪郭・あご先・瞳が画面のどこへ行くかをページのタイトルに書き出す。
   // 顔のパーツの位置関係を、姿勢ごとに数字で比べるためのもの（読むのは partsgen/tools/ref/probe.mjs。奥の目と輪郭は eyeedge.py）

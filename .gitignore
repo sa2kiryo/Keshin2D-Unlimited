@@ -16,6 +16,10 @@ js/_base.js
 partsgen/vendor/
 partsgen/upscaler.json
 
+# 離れた相方と動かす部屋（ベータ）が使う cloudflared（各自で入手する。README の「離れた相方と動かす」）
+tools/cloudflared
+tools/cloudflared.exe
+
 # OS・エディタ
 .DS_Store
 Thumbs.db

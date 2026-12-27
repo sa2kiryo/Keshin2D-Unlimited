@@ -38,8 +38,8 @@ jobs:
           for f in partsgen/tools/*.mjs partsgen/tools/ref/*.mjs; do node --check "$f"; done
           tmp="$(mktemp -d)"
           # js/ and its subfolders (the engine is ES modules: check them as .mjs)
-          for f in $(find js -name '*.js' | sort); do
-            dst="$tmp/$(printf '%s' "${f#js/}" | tr '/' '_' | sed 's/\.js$//').mjs"
+          for f in $(find js tools/room_web -name '*.js' | sort); do
+            dst="$tmp/$(printf '%s' "$f" | tr '/' '_' | sed 's/\.js$//').mjs"
             cp "$f" "$dst"
             node --check "$dst"
           done
@@ -63,3 +63,11 @@ jobs:
       # The shared state table (js/state.js): who writes and who reads each ST field matches the engine.
       - name: Shared state table
         run: node partsgen/tools/state_check.mjs
+
+      # The two-character mode: layout math (js/pair/layout.js) and 30 simulated minutes of the partner's behavior (js/pair/brain.js).
+      - name: Pair layout and partner behavior
+        run: node partsgen/tools/pair_check.mjs
+
+      # The remote partner room (beta, tools/room.py): what it serves, who it lets in, what it drops. Local only, no cloudflared.
+      - name: Remote partner room
+        run: python3 partsgen/tools/room_check.py

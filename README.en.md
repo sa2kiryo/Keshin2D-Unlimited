@@ -61,9 +61,10 @@ The window that opened (the black console) is a small local server. To stop it, 
 - **Three ways to drive it**: the mouse (the character looks at the pointer), a webcam (follows your face) and a scripted idle act
 - **Expressions** (22 in the engine; each character picks the ones it uses, usagi and kuro have 12; kuro and shiro use the cool-style set) and microphone lip sync (the mouth shape follows the vowel you say)
 - **Full-body, soft bouncy motion**: the body bounces up and down, hips and legs follow, the body twists; hair, bunny ears, the skirt and petticoat, arms and ribbons (on akuma: the wings, the tail and the hoodie strings; on kuro: the cat ears, the ahoge, the fluffy tail and the chains) swing, with adjustable strength
+- **Two characters side by side** (pair mode): you drive the main one, and the partner moves by itself, nodding and glancing at the main one ([Two characters side by side](#two-characters-side-by-side-pair))
 - A transparent output for an **OBS** browser source
 - **A new character from one picture**, using image generation and the bundled tools ([Make your own character](#make-your-own-character))
-- Webcam frames and microphone audio are processed inside the browser only. Nothing is uploaded
+- Webcam frames and microphone audio are processed inside the browser only and are never uploaded. (Only when you open a room under [Letting a remote partner drive](#letting-a-remote-partner-drive-beta) do **motion values** read from your partner's webcam, expression names and similar settings travel over the internet. Video and audio are not sent then either)
 - The webcam picture itself is never shown on screen, so your face cannot end up in a stream by accident. The small check window at the bottom right draws only the tracked points and lines (face in blue, body in green, hands in red). Close it with ✕, and turn it back on with カメラの確認を右下に出す (show the camera check at the bottom right) in the panel
 - Each kind of camera tracking (face, body, hands) can be switched on and off under トラッキング (tracking) in the panel. Each time you press カメラ (camera), only the face is switched on. Each one you turn on adds load (the "読み取り ○ ms" figure in the check window is the time spent tracking per frame). Hand tracking is only drawn in the check window for now and does not move the avatar yet
 - With 体 (body) switched on, your upper body moves the avatar: turning the body a little, raising your shoulders (one or both), leaning, shifting sideways and sinking down, all kept subtle. The pose you hold for about 0.3 seconds right after switching it on becomes the "front" reference, so face the camera during that time (the check window shows 体の正面を合わせ中…). After you sit differently, 体の正面を合わせ直す (re-set the body front) makes your current pose the reference. When your body leaves the picture, the avatar eases back to the front pose
@@ -135,9 +136,50 @@ The panel on the left has three levels. For everyday use you only need the top o
 
 Tuning values and the placement are saved in the browser (per model; a different port number is a separate store). 好みを全部もとに戻す (reset all) restores the model's defaults.
 
+### Two characters side by side (pair)
+
+![kuro (main) and usagi (partner)](docs/images/pair.jpg)
+
+Open ペア (pair) in the panel and choose a character under サブのキャラ (partner). なし (none) goes back to one character.
+
+- You drive the **main** character as before, with the mouse, webcam or microphone.
+- The **partner** moves by itself. It slowly drifts between looking around, spacing out and getting sleepy. When the main character talks, it sometimes nods and looks at them. It may also react when the main character turns toward it or smiles.
+- Only the upper bodies are shown. You can also pair a character with itself.
+
+| Item | What it does |
+|---|---|
+| メインの位置, 手前に出す | Which side the main character stands on, and who is in front where they overlap |
+| 2 体の距離, 身長, サイズ | Distance, height and size. With a height difference, the shorter one looks up. Dragging and scrolling move both together |
+| 2 体の体のゆれ | How strongly the bodies drift with breathing. It starts at 0%, because two bodies drifting separately look out of step |
+| サブの反応の多さ, メインを見つめる多さ | How often the partner reacts, and how often it looks at the main character. 0% turns each off |
+| サブの描き方 | Choose 軽い (light) if it runs slowly; the partner is then drawn 30 times a second |
+
+The partner decides that the main character is talking from the voice volume when mic lip sync is on, and from the mouth movement otherwise (for example with the webcam).
+The settings are saved in the browser. Whether the pair is on is not saved, so the page opens with one character next time. Add `pair=<partner name>` to the URL to start with two. ペアの設定をもとに戻す (reset pair settings) restores the initial placement and settings. Drawing two characters is heavier than drawing one.
+
+### Letting a remote partner drive (beta)
+
+In pair mode, **someone far away can drive the partner character with their own webcam**. This is a beta: it works end to end, and fine tuning is left to you. If you do not use it, nothing changes.
+
+Your partner only needs a computer with a webcam and Chrome. Only motion values and expression names are sent: **no video, no voice and no character art**. Your partner's page does not show the characters, so let them watch your stream or a screen share. Use a call app for voice. The pages are in Japanese.
+
+**Once, before the first use**: get Cloudflare's [cloudflared](https://github.com/cloudflare/cloudflared/releases/latest) (not bundled). On Windows, download `cloudflared-windows-amd64.exe`, rename it to `cloudflared.exe` and put it in the `tools` folder. On other systems, install `cloudflared`.
+
+1. Put two characters side by side, open 離れた相方と動かす（ベータ） at the bottom of ペア (pair), and press 部屋を開く (open the room). It works only when the page was started with `start.bat` or another way of running `tools/serve.py`.
+2. Press 招待をコピー (copy the invitation) and send the URL and password to your partner. They are not shown on screen, so they cannot end up in your stream. Do not give them to strangers.
+3. When your partner opens the URL and enters the password, 許可する (allow) appears. Press it, and their page offers カメラを始める (start the camera).
+4. Press 部屋を閉じる (close the room) when you are done. The URL stops working. The room also closes by itself when you set the partner character to なし (none), or when the control page stays closed for a minute.
+
+- If the mouth moves before the voice in your call, adjust 相方の動きを遅らせる (delay the partner's motion).
+- When your partner leaves, the character goes back to moving by itself. To remove your partner while keeping the room open, press 退出してもらう (ask them to leave).
+- The page opened with the OBS URL does not show your partner's motion. Capture the browser window you are operating instead.
+- The URL is made with Cloudflare's [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), which Cloudflare intends for testing and development, with no uptime guarantee. Using it means you accept [Cloudflare's terms](https://www.cloudflare.com/website-terms/). For regular streaming, set up your own Cloudflare Tunnel and start with `python tools/serve.py --room-url https://<your URL> --room-port 8771`.
+
+How it works, the safety rules, what is missing and what to tune are in [docs/ONLINE_DESIGN.md](docs/ONLINE_DESIGN.md) (Japanese).
+
 ### Using it with OBS
 
-Press **OBS 用の URL をコピー** (copy URL for OBS) at the bottom of the panel to get a URL that carries the current placement, drive mode and tuning values. Paste it into the URL of an OBS Browser source, and keep the server running.
+Press **OBS 用の URL をコピー** (copy URL for OBS) at the bottom of the panel to get a URL that carries the current placement, drive mode and tuning values. In pair mode it carries the placement and tuning of both characters. Paste it into the URL of an OBS Browser source, and keep the server running.
 Tuning values live only in your browser, and OBS has its own storage, so they are passed in this URL. Copy and paste it again after you change the tuning.
 
 The shortest URL you can write by hand is (`model=` is the model name):
@@ -148,8 +190,21 @@ http://127.0.0.1:8770/index.html?model=usagi&ui=0&bg=transparent
 
 `ui=0` hides the panel and `bg=transparent` makes the background transparent. Set the width and height to suit your scene.
 
-**It has not been tested inside OBS yet**, including whether mouse following, the webcam and the microphone work inside an OBS browser source.
-If it does not work, you can open it in a normal browser with `bg=green`, capture that window and key out the green.
+**What works inside OBS** (checked with OBS 32.2.2 on Windows, with one-character and pair URLs):
+
+| Drive mode | Inside an OBS browser source |
+|---|---|
+| おまかせ (scripted act), the partner in pair mode | Works as is |
+| マウス (mouse) | Does not follow; a browser source does not receive the pointer position |
+| カメラ (webcam) | **Blocked by OBS by default.** See the two options below |
+| Mic lip sync | Not available; it cannot be started from the OBS URL. With the webcam, the mouth follows your own mouth |
+
+To stream while driving with the webcam, use one of these:
+
+1. **Run it in a normal browser and capture that window.** Use the green background (the green swatch, or `bg=green`), hide the panel, add a Window Capture in OBS and key out the green. The mouse and the microphone work too. The motion may stop if the window is minimized or completely covered. Colours close to green may be keyed out as well, so adjust the filter.
+2. **Start OBS with the webcam allowed.** Add a space and `--enable-media-stream` to the end of the target of your OBS shortcut, then paste a URL copied while カメラ is selected. **Started this way, every other browser source in OBS can also use your camera and microphone without asking.** Do not use it if your scenes contain pages you do not trust.
+
+Option 2 was checked with a test video up to the point where the camera starts, not with a real camera. Option 1 has not been checked yet.
 
 ### URL parameters
 
@@ -165,6 +220,7 @@ Add them after `index.html?`, joined with `&`.
 | `exp` | `exp=笑顔` | An expression, by its Japanese name; the model is held in it |
 | `yaw`, `pitch`, `roll` | `yaw=20` | Head turn, nod and tilt in degrees; the model is held there |
 | `cx`, `cy`, `zoom` | `zoom=2&cy=800` | View centre and size (the saved placement is then ignored) |
+| `pair` | `pair=usagi` | Start with two characters; the value is the partner's model (`cx`, `cy` and `zoom` then set the frame shared by both) |
 
 The sliders under キャラを作る人向け can also be set by name (for example `yawMax=25`; the names are in `PARAMS` and `TUNE` in `js/presets.js`). `set=`, which carries all tuning values, is produced by the OBS URL button.
 
@@ -203,6 +259,7 @@ Everything below except this page is in Japanese.
 | The main workflow: setup, stages 0–8 and the chapter index (Japanese) | [partsgen/WORKFLOW.md](partsgen/WORKFLOW.md) |
 | How each part is made, settings and checks, in 8 chapters: reference images, hair, eyes and mouth, full body, swaying parts, `char.json`, checks, external image generation (Japanese) | [partsgen/workflow/](partsgen/workflow/) |
 | Quality bar, how to check, failures and fixes | [partsgen/KNOWHOW.md](partsgen/KNOWHOW.md) |
+| How the remote partner beta works, and the rules for changing it (Japanese) | [docs/ONLINE_DESIGN.md](docs/ONLINE_DESIGN.md) |
 | Rules for coding agents | [AGENTS.md](AGENTS.md) |
 | Change history | [CHANGELOG.md](CHANGELOG.md) |
 | Contributing | [CONTRIBUTING.md](.github/CONTRIBUTING.md) |
@@ -216,6 +273,7 @@ Folder layout:
 | `js/presets.js`, `js/gl.js`, `js/rig.js`, `js/rig_leg.js` | Parameter tables, WebGL, head and body pose, leg bending |
 | `js/eyes.js`, `js/mouth.js`, `js/sway.js`, `js/hair.js`, `js/physics/` (one file per type), `js/pin_eyes.js`, `js/parts.js` | Eyes and brows, mouth position, hair sway, hair clumps, physics, ornament eyes, per-layer deformers |
 | `js/render.js`, `js/input/`, `js/ui.js` | Rendering, input (inside `input/`: blinks and gaze `auto.js`, camera `camera.js`, mic lip sync `mic.js`, demo `demo.js`, tied together by `index.js`), control panel |
+| `js/pair/`, `js/input/partner.js` | Pair mode: the partner's window and placement (`host.js`, `layout.js`), its settings (`panel.js`), what the partner does next (`brain.js`) and how it moves (`partner.js`), plus the remote partner panel (`room.js`) and the smoothing of incoming motion (`remote.js`). Design: [docs/PAIR_DESIGN.md](docs/PAIR_DESIGN.md) (Japanese); check: `node partsgen/tools/pair_check.mjs` |
 | `js/bodypose.js` | Turns the camera body points into body turn, shoulder raise, lean and weight shift (check: `node partsgen/tools/bodypose_check.mjs`) |
 | `js/pose.js` | The body and head pose math that does not touch the screen (motion scale, springs, body targets; check: `node partsgen/tools/pose_check.mjs`) |
 | `js/state.js` | The table of the shared state (`ST`): which file writes and which reads each field (check: `node partsgen/tools/state_check.mjs`) |
@@ -225,6 +283,7 @@ Folder layout:
 | `models/<name>/` | A model (`model.json` and `parts/*.png`). `usagi`, `usagi_agy`, `akuma`, `kuro` and `shiro` are bundled |
 | `models/index.json` | The list for the model selector (`tools/serve.py` adds your own models automatically) |
 | `tools/serve.py` | The local server used by `start.bat` and `start.sh` |
+| `tools/room.py`, `tools/roomnet.py`, `tools/room_web/` | The remote partner room (beta) and the pages your partner sees. Design: [docs/ONLINE_DESIGN.md](docs/ONLINE_DESIGN.md) (Japanese); check: `python partsgen/tools/room_check.py` |
 | `tools/check_repo.py` | Checks that the repository is complete and consistent |
 | `tools/release_check.py` | Runs the pre-release checks in order and sums them up in one table (`--quick` takes seconds; the full run needs the characters' work folders) |
 | `vendor/mediapipe/` | Webcam face, body and hand tracking (MediaPipe Tasks Vision 0.10.14 and the Face, Pose (lite) and Hand Landmarker models, with checksums in `SHASUMS256.txt`) |

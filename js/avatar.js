@@ -60,7 +60,10 @@ const exV = {}, exFrom = {};
 ST.exprT0 = -1e9; ST.exprPrev = '通常'; ST.nowT = 0;
 const IRIS_DIFF = /ハート|しいたけ|ぐるぐる|闇|黒/;
 
-ST.mode = q.get('mode') || 'mouse';
+// ペア配信（docs/PAIR_DESIGN.md）: SUB = この窓は、もう 1 つの窓（メイン）が透過の iframe で開いた、サブのキャラ（URL の role=sub）。
+// サブは自動で動き（mode は partner）、操作もカメラもマイクも受けない。サブの中では pair= を無視する（サブの中に、サブを作らない）
+const SUB = q.get('role') === 'sub', PAIR_URL = SUB ? '' : (q.get('pair') || '').replace(/[^A-Za-z0-9_\-]/g, '');
+ST.mode = SUB ? 'partner' : q.get('mode') || 'mouse';
 ST.mirror = true;
 const status = (t) => { $('#status').textContent = t; };
 
@@ -68,7 +71,9 @@ const status = (t) => { $('#status').textContent = t; };
 // モデルの名前。URL の ?model=名前 で切り替える（models/<名前>/ を読む。既定は usagi）
 const MODEL_NAME = (q.get('model') || 'usagi').replace(/[^A-Za-z0-9_\-]/g, '');
 const MODEL_DIR = 'models/' + MODEL_NAME;
-const model = await (await fetch(MODEL_DIR + '/model.json')).json();
+const modelRes = await fetch(MODEL_DIR + '/model.json');
+if (!modelRes.ok) { status('モデル「' + MODEL_NAME + '」が見つかりません（' + MODEL_DIR + '/model.json）'); throw new Error(MODEL_DIR + ' がありません'); }
+const model = await modelRes.json();
 // model.json の motionScale（書かなければ 1 = 前と同じ）: キャラの揺れの大きさの倍率 {"sway": 髪と飾り, "body": 体の動き}。
 // 使う人の好み（USER。「好みに合わせる」の 100%）に掛ける。好みの欄の 100% は、この倍率をかけた動きになる
 // 体と頭の姿勢の計算のうち、画面にも状態にも触らない部分（倍率・ばね・体のねらいの値）は pose.js。
@@ -396,22 +401,36 @@ function setBlend(multiply) {
 // 表示範囲（PSD 座標）。縦を基準にして、横は画面の縦横比ぶん広げる
 // model.json の view（cx・cy・zoom）があれば、それを初期値にする（頭頂より上に帽子があるキャラなど）。URL の指定が優先
 const MV = model.view || {};
-const VIEW = { cx: +(q.get('cx') || MV.cx || 1500), cy: +(q.get('cy') || MV.cy || 1010), half: 1060 / +(q.get('zoom') || MV.zoom || 1) };
+// ペアで始めるとき（URL の pair=）の cx・cy・zoom は、2 体に共通の枠の指定なので、ここでは使わない（pair/host.js が読む）
+const urlView = !PAIR_URL, uv = (k) => (urlView ? q.get(k) : null);
+const VIEW = { cx: +(uv('cx') || MV.cx || 1500), cy: +(uv('cy') || MV.cy || 1010), half: 1060 / +(uv('zoom') || MV.zoom || 1) };
 // ---- 配置（位置と大きさ）をマウスで変える は render.js
-const { F, render } = (await import('./render.js?v=' + JS_V)).setupRender({
+const { F, render, setCrop, setPlace } = (await import('./render.js?v=' + JS_V)).setupRender({
   $, BODY_BOTTOM, BODY_FEET, BODY_Y, DEG, EYE_L, EYE_R, FACE, HIP_STATIC, JAW_K, MODEL_NAME, NONE, PARAMS, PIV, POSE, ST, TAU, TILT_K, U, USER, MSC, VIEW, body,
   bodyT, brows, cheeks, clamp, cur, drawRaw, draws, ex, eyes, gl, keyMouth, keyMouthStep, lerp, makeLayer, maskFbo, maskTex, model, mouth,
-  nose, pFace, pWhiteL, pWhiteR, parts, pin, pose, q, setBlend, setMask, stepSway, tmp, tune, uploadPos, view,
+  nose, pFace, pWhiteL, pWhiteR, parts, pin, pose, q, setBlend, setMask, stepSway, tmp, tune, uploadPos, urlView, view,
 });
 // ---- 入力: マウス / デモ / Webカメラ / マイク / 自動まばたき は input/index.js（役目ごとのファイルは input/<役目>.js）
-const { GAZE_SPRING, KM_SHAPE, KM_SHAPE_INIT, KM_SHAPE_KEY, KM_SHAPE_KEYS, LS, P_OF, act, actStop, blink, gazeStep, lipNow, lipSet, mouse, previewMotion, restMouth, startCamera, startMic, stopMic, updateTargets } = await (await import('./input/index.js?v=' + JS_V)).setupInput({
+const { GAZE_SPRING, KM_SHAPE, KM_SHAPE_INIT, KM_SHAPE_KEY, KM_SHAPE_KEYS, LS, P_OF, act, actStop, blink, gazeStep, lipNow, lipSet, mouse, partner, previewMotion, restMouth, startCamera, startMic, stopMic, updateTargets } = await (await import('./input/index.js?v=' + JS_V)).setupInput({
   $, DEG, EXPR, EXPR_TEST, JS_V, MODEL_NAME, PARAMS, ST, TAU, URLSET, USER, YAW_TEST, body, clamp, cur, eyeTune, keyMouth, kmVow, lerp, model,
   q, random, smoother, sstep, status, target, get setExpr() { return setExpr; }, get setMode() { return setMode; },
 });
+// ---- ペア配信のメインの側（サブを選ぶと、初めて pair/host.js を読み込む。使わなければ、読まない）
+const PAIR = {
+  host: null, wait: null, want: '',   // want: 選んだサブ（初めて選んだときの、host.js を読み込んでいる間も、名前が分かるように）
+  get name() { return PAIR.host ? PAIR.host.name : PAIR.want; },
+  async set(name) {
+    PAIR.want = name;
+    if (!name && !PAIR.wait) return;
+    PAIR.wait ??= import('./pair/host.js?v=' + JS_V).then((m) => m.createPairHost({ $, F, JS_V, PAIR_URL, ST, URLSET, VIEW, buildSliders, lipNow, model, q, setCrop, setPlace, setTick: (f) => { LOOP.tick = f; }, view }));
+    PAIR.host = await PAIR.wait;
+    PAIR.host.set(name);
+  },
+};
 // ---- UI は ui.js
-const { secManual, setExpr, setMode } = (await import('./ui.js?v=' + JS_V)).setupUI({
-  $, EX_KEYS, HAT_SWAY, IRIS_DIFF, KM_SHAPE, KM_SHAPE_INIT, KM_SHAPE_KEY, KM_SHAPE_KEYS, LAYERS, LS, MODEL_NAME, P_OF,
-  ST, URLSET, USER, VIEW, act, actStop, blink, body, clamp, cur, diffW, ex, exFrom, eyeTune, keyMouth, lipNow, lipSet,
+const { buildSliders, secManual, setExpr, setMode, tuneSet } = (await import('./ui.js?v=' + JS_V)).setupUI({
+  $, EX_KEYS, HAT_SWAY, IRIS_DIFF, KM_SHAPE, KM_SHAPE_INIT, KM_SHAPE_KEY, KM_SHAPE_KEYS, LAYERS, LS, MODEL_NAME, PAIR, PAIR_URL, P_OF,
+  ST, SUB, URLSET, USER, VIEW, act, actStop, blink, body, clamp, cur, diffW, ex, exFrom, eyeTune, keyMouth, lipNow, lipSet,
   model, parts, previewMotion, q, restMouth, startCamera, startMic, status, step, stopMic, target, tune, urlNum, get EXPR() { return EXPR; },
   get EYE_TUNE() { return EYE_TUNE; }, get PARAMS() { return PARAMS; }, get PHYS() { return PHYS; },
   get PHYS_BY_LAYER() { return PHYS_BY_LAYER; }, get PHYS_SLIDERS() { return PHYS_SLIDERS; }, get TUNE() { return TUNE; },
@@ -464,10 +483,18 @@ function step(time, dt) {
   render(time, dt);
 }
 let last = performance.now();
+// ペア配信だけが使う。サブの窓: gap = 前に描いてから、これだけ（ミリ秒）たつまで描かない（0 = 毎コマ描く）、stop = もう描かない、drawn = 次に描いたあとに 1 回呼ぶ。
+// メインの窓: tick = 毎コマ、描いたあとに呼ぶ（メインの様子を、サブへ伝える。pair/host.js）
+const LOOP = { gap: 0, stop: false, drawn: null, tick: null };
 function frame(time) {
-  const dt = clamp((time - last) / 1000, 0.001, 0.1);
-  last = time;
-  step(time, dt);
+  if (LOOP.stop) return;
+  if (!LOOP.gap || time - last >= LOOP.gap) {
+    const dt = clamp((time - last) / 1000, 0.001, 0.1);
+    last = time;
+    step(time, dt);
+    if (LOOP.drawn) { const f = LOOP.drawn; LOOP.drawn = null; f(); }
+    if (LOOP.tick) LOOP.tick();
+  }
   requestAnimationFrame(frame);
 }
 // 動かし方は、ui.js の初めの所（setupUi の終わり）で、1 回だけ決める（前は、ここでもう 1 回 setMode を呼んでいた。
@@ -485,5 +512,26 @@ if (q.has('sim')) {
 } else requestAnimationFrame(frame);
 // 確かめの道具が読む窓口（window.__ready・__state・__setBodyTrack・__phys）と、計測用の ?probe=1 は testhooks.js
 installTestHooks({
-  FACE_TOP, HX, PHYS, R0, SKIN, ST, USER, brows, byName, cur, eyes, headPose, model, mouth, nose, q, surfMap, tune,
+  FACE_TOP, HX, PHYS, R0, SKIN, ST, USER, VIEW, brows, byName, cur, eyes, headPose, model, mouth, nose, parts, q, surfMap, tune,
 });
+if (SUB) {
+  // メインの窓（pair/host.js）が呼ぶ窓口。サブの窓にだけ作る
+  setCrop(true);
+  window.__pair = {
+    metrics: { eyeY: (model.curves.eyeR.iris[1] + model.curves.eyeL.iris[1]) / 2, yMax: model.yMax },   // 目の高さと、絵の下の端
+    setView: (v) => { Object.assign(VIEW, v); },
+    // light 軽い = 1 秒に 30 回（33 ちょうどで比べると、60 Hz の画面のわずかな揺れで、20 回に落ちる）、drift 体のゆれ、react・gaze 反応の多さ・メインを見つめる多さ
+    setOpts: (o) => { LOOP.gap = o.light ? 30 : 0; ST.drift = o.drift; partner.setOpts(o); },
+    setGeo: partner.setGeo, setCue: partner.setCue,   // メインのいる側と目の高さの差（配置が変わったとき）・メインの様子（毎コマ）
+    getSet: () => { const s = tuneSet(); delete s.vowels; return s; },   // サブの調整した値（配信用の URL に入れる）。サブは口パクをしないので、母音の口の形は入れない
+    setRemote: partner.setRemote, remoteState: partner.remoteState,   // 離れた相方の動き（ベータ。pair/room.js）
+    face: { exprs: Object.keys(EXPR), cam: model.camMouth || null },   // 相方の画面に渡す物: 選べる表情の名前と、カメラの口の合わせ方
+    brain: partner.brain,   // 確かめの道具が、気分を選んだり、今の気分を読んだりする
+    whenDrawn: (f) => { LOOP.drawn = f; },
+    dispose: () => { LOOP.stop = true; gl.getExtension('WEBGL_lose_context')?.loseContext(); },   // GPU のメモリを、すぐ手放す
+  };
+} else if (PAIR_URL) {
+  // 配信用の URL（ui=0）では、2 体がそろうまで、メインも出さない（1 体だけがまん中に映り、横へ跳ぶのを見せない）。出すのは pair/host.js（サブを読み込めなかったときも出す）
+  if (q.get('ui') === '0') view.style.visibility = 'hidden';
+  PAIR.set(PAIR_URL).catch((e) => { view.style.visibility = ''; throw e; });
+}

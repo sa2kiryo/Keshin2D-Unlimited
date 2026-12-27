@@ -1,18 +1,22 @@
 # -*- coding: utf-8 -*-
 """Keshin2D をブラウザで開く（start.bat・start.sh が使う。Python 3.8 以上の標準ライブラリだけで動く）。
 
-  python tools/serve.py [--model 名前] [--port 番号] [--no-browser] [--query "URL に足す指定"]
+  python tools/serve.py [--model 名前] [--port 番号] [--no-browser] [--query "URL に足す指定"] [--room-url URL --room-port 番号]
 
 - このフォルダを http://127.0.0.1:<番号>/ で配り、ブラウザで index.html?model=<名前> を開く。
 - 番号（既定 8770）が使われていれば、空いている番号を探す（最大 20 個先まで）。
 - ブラウザは Google Chrome があれば Chrome、無ければ既定のブラウザ。
 - ブラウザにキャッシュさせない（Cache-Control: no-store）。python -m http.server のままだと、
   エンジンの js を直しても、ブラウザが前の版を使い続けることがある。
+- /ws は、操作パネルの「離れた相方と動かす（ベータ）」が使う（この PC の、このページからだけ）。部屋を開いたときだけ、別の番号に、相方の入口を作る（room.py）。
 - 止めるとき: この窓で Ctrl+C を押すか、窓を閉じる。
 """
 import argparse, errno, functools, http.server, json, os, shutil, subprocess, sys, threading, webbrowser
 
 import socket
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python -I でも、となりの room.py を読めるように
+from room import Room
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADDR_IN_USE = {errno.EADDRINUSE, 10013, 10048}   # 10048 / 10013: Windows の「使われている」「使えない」
@@ -40,6 +44,8 @@ class NoStore(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/ws":
+            return self.server.room.control(self)
         # モデルの一覧（画面の、モデルを選ぶ欄が読む）は、models/ の中を見て、そのつど作る（自分で作ったモデルも、一覧に出る）
         if self.path.split("?", 1)[0] == "/models/index.json":
             body = json.dumps({"models": list_models()}, ensure_ascii=False).encode("utf-8")
@@ -129,6 +135,8 @@ def main():
     ap.add_argument("--port", type=int, default=8770, help="使うポートの番号（既定 8770。使われていれば次の番号）")
     ap.add_argument("--query", default="hair=1", help="URL に足す指定（既定 hair=1）")
     ap.add_argument("--no-browser", action="store_true", help="ブラウザを開かない")
+    ap.add_argument("--room-url", default="", help="「離れた相方と動かす」で、自分で用意した Tunnel を使うときの URL（https://…。書かなければ、cloudflared の Quick Tunnel）")
+    ap.add_argument("--room-port", type=int, default=0, help="--room-url の Tunnel がつなぐ、この PC の番号")
     o = ap.parse_args()
 
     models = os.path.join(ROOT, "models")
@@ -136,7 +144,12 @@ def main():
         have = sorted(d for d in os.listdir(models) if os.path.isfile(os.path.join(models, d, "model.json"))) if os.path.isdir(models) else []
         sys.exit("モデル「%s」がありません（models/%s/model.json）。あるモデル: %s" % (o.model, o.model, ", ".join(have) or "なし"))
 
+    try:
+        room = Room(o.room_url, o.room_port)
+    except ValueError as e:
+        sys.exit(str(e))
     srv = bind(o.port)
+    srv.room = room
     port = srv.server_address[1]
     url = "http://127.0.0.1:%d/index.html?model=%s%s" % (port, o.model, ("&" + o.query) if o.query else "")
     print("Keshin2D を配っています: " + url)
@@ -148,6 +161,9 @@ def main():
     except KeyboardInterrupt:
         print("\n止めました。")
     finally:
+        end = room.close()
+        if end:
+            end.join(3)
         srv.server_close()
 
 

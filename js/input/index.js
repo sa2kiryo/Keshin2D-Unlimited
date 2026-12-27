@@ -1,5 +1,5 @@
 // 入力（マウス・Webカメラ・マイクの口パク・口パクデモ・デモのひとり芝居・自動のまばたきと視線）。avatar.js が呼ぶ。
-// 役目ごとのファイル（リファクタリング B4。前は js/input.js 1 つ。式は前と同じ）: auto.js まばたき・視線 / camera.js Web カメラ / mic.js 口パク / demo.js おまかせのデモ。
+// 役目ごとのファイル（リファクタリング B4。前は js/input.js 1 つ。式は前と同じ）: auto.js まばたき・視線 / camera.js Web カメラ / mic.js 口パク / demo.js おまかせのデモ / partner.js ペア配信のサブ（サブの窓でだけ読む）。
 // このファイルは、マウスと、毎コマ、どの入力で目標の値（target）を決めるか（updateTargets）。
 // env: avatar.js の値と関数（$・DEG・EXPR・EXPR_TEST・JS_V・MODEL_NAME・PARAMS・ST・TAU・URLSET・USER・YAW_TEST・body・clamp・cur・eyeTune・keyMouth・kmVow・lerp・model・q・random・smoother・sstep・status・target）、そのときの値（getter）: setExpr・setMode
 export async function setupInput(env) {
@@ -23,6 +23,7 @@ export async function setupInput(env) {
   Object.assign(I, await (await import('./camera.js' + V)).setupCamera(env, I));
   Object.assign(I, await (await import('./mic.js' + V)).setupMic(env));
   Object.assign(I, (await import('./demo.js' + V)).setupDemo(env, I));
+  if (ST.mode === 'partner') Object.assign(I, await (await import('./partner.js' + V)).setupPartner(env, I));
   const { autoBlink, autoGaze, saccade, wob, LS, oneHot, applyVowels, trackMic, trackTalkDemo, trackLipDemo, trackCamera, runDemo, act } = I;
   const MOUSE_ROLL = typeof model.mouseRoll === 'number' ? model.mouseRoll : 1;   // マウスの左右で、首をかしげる量の倍率（書かなければ 1）
 
@@ -48,6 +49,7 @@ export async function setupInput(env) {
       target.roll = 1.3 * wob(tw * 0.8, 4.1) + 0.8 * wob(tw * 0.17, 7);
       target.bodyX = 0; target.gazeX = saccade.x; target.gazeY = saccade.y;
     } else if (ST.mode === 'demo') runDemo(time);
+    else if (ST.mode === 'partner' && I.runPartner) I.runPartner(time);
     else {
       // マウス: カーソルの方を向く。体も少しついていく
       autoGaze(time);
@@ -70,8 +72,10 @@ export async function setupInput(env) {
         }
       }
     }
-    const bl = autoBlink(time), ed = ST.mode === 'demo';
-    target.eyeR = Math.min(bl * (ed ? act.eyeR : 1), 1.2); target.eyeL = Math.min(bl * (ed ? act.eyeL : 1), 1.2);
+    // まばたきに、台本（デモ）か、ペア配信のサブの気分（眠いなど）が決めた、まぶたの開きを掛ける
+    const bl = autoBlink(time), lid = ST.mode === 'demo' ? act : ST.mode === 'partner' ? I.partner : null;
+    target.eyeR = Math.min(bl * (lid ? lid.eyeR : 1), 1.2); target.eyeL = Math.min(bl * (lid ? lid.eyeL : 1), 1.2);
+    if (ST.mode === 'partner' && I.partner) I.partner.mixEyes();   // 離れた相方がつながっている間は、相方のまぶた（ベータ）
   }
-  return { GAZE_SPRING: I.GAZE_SPRING, KM_SHAPE: I.KM_SHAPE, KM_SHAPE_INIT: I.KM_SHAPE_INIT, KM_SHAPE_KEY: I.KM_SHAPE_KEY, KM_SHAPE_KEYS: I.KM_SHAPE_KEYS, LS, P_OF: I.P_OF, act, actStop: I.actStop, blink: I.blink, gazeStep: I.gazeStep, lipNow: I.lipNow, lipSet: I.lipSet, mouse, previewMotion, restMouth: I.restMouth, startCamera: I.startCamera, startMic: I.startMic, stopMic: I.stopMic, updateTargets };
+  return { GAZE_SPRING: I.GAZE_SPRING, KM_SHAPE: I.KM_SHAPE, KM_SHAPE_INIT: I.KM_SHAPE_INIT, KM_SHAPE_KEY: I.KM_SHAPE_KEY, KM_SHAPE_KEYS: I.KM_SHAPE_KEYS, LS, P_OF: I.P_OF, act, actStop: I.actStop, blink: I.blink, gazeStep: I.gazeStep, lipNow: I.lipNow, lipSet: I.lipSet, mouse, partner: I.partner, previewMotion, restMouth: I.restMouth, startCamera: I.startCamera, startMic: I.startMic, stopMic: I.stopMic, updateTargets };
 }
